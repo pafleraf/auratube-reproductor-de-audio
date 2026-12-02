@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChannelEpisode, HistoryItem, Playlist, SubscribedChannel, Track } from '../types';
-import { AuraTubeDriveBackup } from '../services/googleDriveSync';
 import {
   INITIAL_SUBSCRIBED_CHANNELS,
   INITIAL_SUGGESTED_TRACKS,
@@ -12,9 +11,10 @@ import {
 } from '../components/ListeningHistoryChart';
 import { STORAGE_KEYS } from '../domain/storageKeys';
 import {
+  AuraTubeLibraryBackup,
   addTrackToPlaylistEntry,
   appendTracksToQueue,
-  applyDriveBackupToLibrary,
+  applyLibraryBackupToState,
   countNewEpisodes,
   createPlaylistEntry,
   getDisplayedChannelEpisodes,
@@ -569,10 +569,10 @@ export function useLibrary({ notify }: UseLibraryOptions) {
     notify('Historial de escucha borrado');
   }, [setHistory, notify]);
 
-  // Google Drive Sync Restoration / Merge
-  const restoreFromGoogleDrive = useCallback(
-    (backup: AuraTubeDriveBackup, mode: 'merge' | 'replace') => {
-      const next = applyDriveBackupToLibrary(
+  // Local JSON Backup Import (Merge or Replace into localStorage)
+  const importLibraryBackup = useCallback(
+    (backup: AuraTubeLibraryBackup, mode: 'merge' | 'replace') => {
+      const next = applyLibraryBackupToState(
         {
           playlists,
           queue,
@@ -664,6 +664,6 @@ export function useLibrary({ notify }: UseLibraryOptions) {
     reorderHistoryByIds,
     deleteHistoryItem,
     clearHistory,
-    restoreFromGoogleDrive,
+    importLibraryBackup,
   };
 }

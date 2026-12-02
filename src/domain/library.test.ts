@@ -1,15 +1,18 @@
 import { describe, it, expect } from 'vitest';
 import {
+  AuraTubeLibraryBackup,
   addTrackToPlaylistEntry,
   appendTracksToQueue,
-  applyDriveBackupToLibrary,
+  applyLibraryBackupToState,
   countNewEpisodes,
+  createLibraryBackupPayload,
   createPlaylistEntry,
   filterHistoryItems,
   filterQueueTracks,
   getDisplayedChannelEpisodes,
   isEpisodeUnseen,
   markChannelEpisodesSeen,
+  parseLibraryBackupJson,
   prependTracksToQueue,
   recordTrackInHistory,
   removeTrackFromQueue,
@@ -18,7 +21,6 @@ import {
   reorderQueue,
 } from './library';
 import { ChannelEpisode, HistoryItem, Playlist, SubscribedChannel, Track } from '../types';
-import { AuraTubeDriveBackup } from '../services/googleDriveSync';
 
 function makeTrack(id: string, overrides: Partial<Track> = {}): Track {
   return {
@@ -181,7 +183,7 @@ describe('Library Domain — Channel Subscriptions & Drive Backup Sync', () => {
     expect(countNewEpisodes([ch1], updatedSeen, 3000).total).toBe(0);
   });
 
-  it('merges and replaces Drive Backups while preserving local progress precedence on merge', () => {
+  it('exports, parses, merges, and replaces JSON library backups while preserving local progress precedence on merge', () => {
     const localPlaylist: Playlist = {
       id: 'pl-1',
       name: 'Focus',
@@ -197,33 +199,48 @@ describe('Library Domain — Channel Subscriptions & Drive Backup Sync', () => {
       subscriptions: [ch1],
       history: [],
     };
-    const backup: AuraTubeDriveBackup = {
-      version: 1,
-      updatedAt: 9000,
-      playlists: [
-        {
-          id: 'pl-1',
-          name: 'Focus',
-          description: '',
-          createdAt: 100,
-          tracks: [makeTrack('local-a'), makeTrack('remote-b')],
-        },
-      ],
-      savedQueue: [makeTrack('remote-b')],
-      savedPositions: { 'local-a': 30, 'remote-b': 45 },
-      subscriptions: [],
-      history: [],
-    };
+    const backupPayload: AuraTubeLibraryBackup = createLibraryBackupPayload(
+      {
+        playlists: [
+          {
+            id: 'pl-1',
+            name: 'Focus',
+            description: '',
+            createdAt: 100,
+            tracks: [makeTrack('local-a'), makeTrack('remote-b')],
+          },
+        ],
+        queue: [makeTrack('remote-b')],
+        savedPositions: { 'local-a': 30, 'remote-b': 45 },
+        subscriptions: [],
+        history: [
+          {
+            id: 'h-remote-1',
+            track: makeTrack('remote-b'),
+            playedAt: 8500,
+            lastPosition: 45,
+          },
+        ],
+      },
+      9000
+    );
 
-    const merged = applyDriveBackupToLibrary(current, backup, 'merge');
+    const serialized = JSON.stringify(backupPayload, null, 2);
+    const parsedBackup = parseLibraryBackupJson(serialized);
+    expect(parsedBackup.app).toBe('AuraTube');
+    expect(parsedBackup.exportedAt).toBe(9000);
+
+    const merged = applyLibraryBackupToState(current, parsedBackup, 'merge');
     expect(merged.playlists[0].tracks.map((t) => t.videoId)).toEqual(['local-a', 'remote-b']);
     expect(merged.queue.map((t) => t.videoId)).toEqual(['local-a', 'remote-b']);
-    // Local saved position takes precedence over older remote value
+    // Local saved position takes precedence over older imported value
     expect(merged.savedPositions['local-a']).toBe(120);
     expect(merged.savedPositions['remote-b']).toBe(45);
+    expect(merged.history.map((h) => h.track.videoId)).toEqual(['remote-b']);
 
-    const replaced = applyDriveBackupToLibrary(current, backup, 'replace');
+    const replaced = applyLibraryBackupToState(current, parsedBackup, 'replace');
     expect(replaced.queue.map((t) => t.videoId)).toEqual(['remote-b']);
     expect(replaced.savedPositions['local-a']).toBe(30);
+    expect(() => parseLibraryBackupJson('not-json')).toThrow();
   });
 });

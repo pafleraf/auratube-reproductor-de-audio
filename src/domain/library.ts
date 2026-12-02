@@ -1,5 +1,4 @@
 import { ChannelEpisode, HistoryItem, Playlist, SubscribedChannel, Track } from '../types';
-import { AuraTubeDriveBackup } from '../services/googleDriveSync';
 
 const HISTORY_CAP = 60;
 
@@ -354,12 +353,103 @@ export interface LibrarySnapshot {
   history: HistoryItem[];
 }
 
+export interface AuraTubeLibraryBackup {
+  app: 'AuraTube';
+  version: number;
+  exportedAt: number;
+  playlists: Playlist[];
+  savedQueue: Track[];
+  savedPositions: Record<string, number>;
+  subscriptions: SubscribedChannel[];
+  history: HistoryItem[];
+}
+
 /**
- * Applies a Drive Backup onto the current library snapshot via either 'merge' or 'replace'.
+ * Creates a serializable JSON backup object from the current localStorage library state.
  */
-export function applyDriveBackupToLibrary(
+export function createLibraryBackupPayload(
+  snapshot: Omit<LibrarySnapshot, 'currentIndex'>,
+  now = Date.now()
+): AuraTubeLibraryBackup {
+  return {
+    app: 'AuraTube',
+    version: 2,
+    exportedAt: now,
+    playlists: snapshot.playlists,
+    savedQueue: snapshot.queue,
+    savedPositions: snapshot.savedPositions,
+    subscriptions: snapshot.subscriptions,
+    history: snapshot.history,
+  };
+}
+
+/**
+ * Parses and validates an imported JSON string into a normalized AuraTubeLibraryBackup.
+ */
+export function parseLibraryBackupJson(rawJson: string): AuraTubeLibraryBackup {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawJson);
+  } catch {
+    throw new Error('El archivo seleccionado no es un JSON válido.');
+  }
+
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('El archivo JSON no tiene un formato de copia de seguridad de AuraTube.');
+  }
+
+  const candidate = parsed as Record<string, unknown>;
+  const playlists = Array.isArray(candidate.playlists) ? (candidate.playlists as Playlist[]) : null;
+  const savedQueue = Array.isArray(candidate.savedQueue)
+    ? (candidate.savedQueue as Track[])
+    : Array.isArray(candidate.queue)
+    ? (candidate.queue as Track[])
+    : [];
+
+  if (!playlists && savedQueue.length === 0) {
+    throw new Error(
+      'El archivo JSON no contiene listas de reproducción ni pistas compatibles con AuraTube.'
+    );
+  }
+
+  const savedPositions =
+    candidate.savedPositions &&
+    typeof candidate.savedPositions === 'object' &&
+    !Array.isArray(candidate.savedPositions)
+      ? (candidate.savedPositions as Record<string, number>)
+      : {};
+
+  const subscriptions = Array.isArray(candidate.subscriptions)
+    ? (candidate.subscriptions as SubscribedChannel[])
+    : [];
+
+  const history = Array.isArray(candidate.history) ? (candidate.history as HistoryItem[]) : [];
+
+  const exportedAt =
+    typeof candidate.exportedAt === 'number'
+      ? candidate.exportedAt
+      : typeof candidate.updatedAt === 'number'
+      ? candidate.updatedAt
+      : Date.now();
+
+  return {
+    app: 'AuraTube',
+    version: typeof candidate.version === 'number' ? candidate.version : 2,
+    exportedAt,
+    playlists: playlists ?? [],
+    savedQueue,
+    savedPositions,
+    subscriptions,
+    history,
+  };
+}
+
+/**
+ * Applies an imported JSON Library Backup onto the current localStorage library snapshot via either 'merge' or 'replace'.
+ */
+export function applyLibraryBackupToState(
   current: LibrarySnapshot,
-  backup: AuraTubeDriveBackup,
+  backup: AuraTubeLibraryBackup,
   mode: 'merge' | 'replace'
 ): LibrarySnapshot & { selectedPlaylistId?: string; summaryMessage: string } {
   if (mode === 'replace') {
@@ -371,8 +461,8 @@ export function applyDriveBackupToLibrary(
       savedPositions: backup.savedPositions ? { ...backup.savedPositions } : current.savedPositions,
       subscriptions:
         backup.subscriptions.length > 0 ? backup.subscriptions : current.subscriptions,
-      history: backup.history.length > 0 ? backup.history : current.history,
-      summaryMessage: `Biblioteca restaurada desde Google Drive (${backup.playlists.length} listas y ${backup.savedQueue.length} pistas)`,
+      history: backup.history.length > 0 ? backup.history.slice(0, HISTORY_CAP) : current.history,
+      summaryMessage: `Biblioteca restaurada desde archivo JSON (${backup.playlists.length} listas y ${backup.savedQueue.length} pistas)`,
     };
   }
 
@@ -403,7 +493,7 @@ export function applyDriveBackupToLibrary(
     ...backup.savedQueue.filter((t) => !existingQueueIds.has(t.videoId)),
   ];
 
-  // Merge saved positions (local progress takes precedence over older remote progress)
+  // Merge saved positions (local progress takes precedence over older imported progress)
   const mergedPositions = backup.savedPositions
     ? { ...backup.savedPositions, ...current.savedPositions }
     : current.savedPositions;
@@ -415,13 +505,22 @@ export function applyDriveBackupToLibrary(
     ...backup.subscriptions.filter((s) => !existingSubIds.has(s.channelId)),
   ];
 
+  // Merge History items without duplicating tracks
+  const existingHistoryVideoIds = new Set(current.history.map((h) => h.track?.videoId));
+  const mergedHistory = [
+    ...current.history,
+    ...(backup.history || []).filter(
+      (h) => h.track?.videoId && !existingHistoryVideoIds.has(h.track.videoId)
+    ),
+  ].slice(0, HISTORY_CAP);
+
   return {
     playlists: mergedPlaylists,
     queue: mergedQueue,
     currentIndex: current.currentIndex,
     savedPositions: mergedPositions,
     subscriptions: mergedSubscriptions,
-    history: current.history,
-    summaryMessage: `Sincronización combinada desde Google Drive (${backup.playlists.length} listas procesadas)`,
+    history: mergedHistory,
+    summaryMessage: `Archivo JSON fusionado en localStorage (${backup.playlists.length} listas y ${backup.savedQueue.length} pistas procesadas)`,
   };
 }

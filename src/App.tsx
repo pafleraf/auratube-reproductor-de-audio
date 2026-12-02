@@ -622,7 +622,7 @@ export default function App() {
         onCreatePlaylistWithTrack={library.createPlaylistWithTrack}
       />
 
-      {/* Unified Settings Modal (Theme, Nocturnal OLED Dimmer, Split View, Button Scale & Google Drive Sync) */}
+      {/* Unified Settings Modal (Theme, Nocturnal OLED Dimmer, Split View, Button Scale & Local JSON Backup) */}
       <SettingsModal
         isOpen={showSettingsModal}
         onClose={() => setShowSettingsModal(false)}
@@ -645,7 +645,7 @@ export default function App() {
         subscriptions={library.subscriptions}
         history={library.history}
         isMobileLandscape={isMobileLandscape}
-        onRestoreFromGoogleDrive={library.restoreFromGoogleDrive}
+        onImportLibraryBackup={library.importLibraryBackup}
         onNotify={notify}
       />
     </div>

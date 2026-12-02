@@ -48,9 +48,9 @@ _Avoid_: Channel video, feed entry
 The reverse-chronological log of recently played **Tracks** (capped at 60 entries), paired with per-track resume positions and daily listening totals over the last 7 days.
 _Avoid_: Recent list, audit log
 
-**Drive Backup**:
-A portable JSON snapshot of the user's **Playlists**, **Queue**, **Channel Subscriptions**, **Listening History**, and resume positions stored in Google Drive and restored via merge or full replacement.
-_Avoid_: Cloud save, export file
+**JSON Backup**:
+A portable JSON snapshot of the user's `localStorage` **Playlists**, **Queue**, **Channel Subscriptions**, **Listening History**, and resume positions exported from Settings and restored via merge or full replacement.
+_Avoid_: Cloud save, Drive Backup
 
 ### Appearance & Workspace
 
