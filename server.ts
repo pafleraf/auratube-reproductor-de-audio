@@ -5,7 +5,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import zlib from 'zlib';
 import { Ytdl, chooseFormat, Quality } from '@distube/ytdl-core';
-import { extractYouTubeId } from './src/shared/youtubeId';
+import { extractYouTubeId } from './src/shared/youtubeId.ts';
 
 const ytdlClient = new Ytdl();
 

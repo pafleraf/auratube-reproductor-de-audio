@@ -1,3 +1,14 @@
+export interface VgmMetadata {
+  gameTitle?: string;
+  systemName?: string;
+  chips: string[];
+  releaseDate?: string;
+  vgmVersion?: string;
+  loopSamples?: number;
+  fileName?: string;
+  notes?: string;
+}
+
 export interface Track {
   videoId: string;
   url: string;
@@ -11,6 +22,8 @@ export interface Track {
   addedAt: number;
   lastPosition?: number;
   publishedAt?: number;
+  isLocalVgm?: boolean;
+  vgmMetadata?: VgmMetadata;
 }
 
 export interface ChannelEpisode extends Track {
