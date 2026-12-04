@@ -1,9 +1,10 @@
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
   BookmarkPlus,
   GripVertical,
+  MoreVertical,
   Search,
   Trash2,
   Upload,
@@ -59,10 +60,42 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({
   const [isQueueFileDropActive, setIsQueueFileDropActive] = useState(false);
   const [draggingQueueIdx, setDraggingQueueIdx] = useState<number | null>(null);
   const [dragOverQueueIdx, setDragOverQueueIdx] = useState<number | null>(null);
+  const [openMenuRowKey, setOpenMenuRowKey] = useState<string | null>(null);
   const activeDragIdxRef = useRef<number | null>(null);
+  const menuContainerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!openMenuRowKey) return;
+
+    const handlePointerDown = (e: MouseEvent | TouchEvent) => {
+      if (
+        menuContainerRef.current &&
+        e.target instanceof Node &&
+        !menuContainerRef.current.contains(e.target)
+      ) {
+        setOpenMenuRowKey(null);
+      }
+    };
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setOpenMenuRowKey(null);
+      }
+    };
+
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('touchstart', handlePointerDown, { passive: true });
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('touchstart', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [openMenuRowKey]);
 
   const handleStartQueueDrag = useCallback(
     (startIndex: number) => {
+      setOpenMenuRowKey(null);
       activeDragIdxRef.current = startIndex;
       setDraggingQueueIdx(startIndex);
       setDragOverQueueIdx(startIndex);
@@ -223,7 +256,7 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({
 
       <div
         ref={queueListRef}
-        className="flex-1 min-h-0 overflow-y-auto custom-scroll p-3 sm:p-4 space-y-1"
+        className="flex-1 min-h-0 overflow-y-auto custom-scroll p-2.5 sm:p-4 space-y-1"
       >
         {filteredQueue.length === 0 ? (
           <div className="h-full flex flex-col items-center justify-center text-center text-slate-500 dark:text-slate-400 p-4">
@@ -237,6 +270,7 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({
             const isCurrent = realIdx === currentIndex;
             const rowKey = `queue-${track.videoId}-${realIdx}`;
             const isSelected = selectedVideoKey === rowKey;
+            const isMenuOpen = openMenuRowKey === rowKey;
             const isDraggingThis = draggingQueueIdx === realIdx;
             const isDragOverThis =
               dragOverQueueIdx === realIdx &&
@@ -258,6 +292,7 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({
                 draggable
                 onClick={() => onSelectVideoKey(rowKey)}
                 onDragStart={(e) => {
+                  setOpenMenuRowKey(null);
                   activeDragIdxRef.current = realIdx;
                   setDraggingQueueIdx(realIdx);
                   setDragOverQueueIdx(realIdx);
@@ -288,19 +323,19 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({
                   setDraggingQueueIdx(null);
                   setDragOverQueueIdx(null);
                 }}
-                className={`py-2 px-2.5 rounded-xl flex items-center justify-between gap-2 transition-colors select-none ${
+                className={`relative py-2.5 px-1.5 sm:px-2.5 rounded-xl flex items-center justify-between gap-2 transition-colors select-none ${
                   isDraggingThis
-                    ? 'bg-slate-200 dark:bg-white/15 shadow-lg z-20 relative'
+                    ? 'bg-slate-200 dark:bg-white/15 shadow-lg z-20'
                     : isDragOverThis
                     ? 'bg-slate-100 dark:bg-white/[0.08]'
                     : isCurrent
                     ? 'bg-amber-500/12 dark:bg-amber-500/10 border border-amber-500/35'
-                    : isSelected
+                    : isSelected || isMenuOpen
                     ? 'bg-slate-100 dark:bg-white/[0.06] border border-transparent'
                     : 'hover:bg-slate-100/80 dark:hover:bg-white/[0.03] border border-transparent'
                 }`}
               >
-                {/* Tactile 44px Drag Handle */}
+                {/* Compact Horizontal Drag Handle with 44px Vertical Touch Target */}
                 <div
                   role="button"
                   tabIndex={0}
@@ -326,7 +361,7 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({
                       onReorderQueueTrack(realIdx, nextTargetRealIdx);
                     }
                   }}
-                  className={`${rIconBtnClass} touch-none cursor-grab active:cursor-grabbing text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-200 flex items-center justify-center shrink-0 transition-colors`}
+                  className="w-7 sm:w-8 h-11 rounded-lg touch-none cursor-grab active:cursor-grabbing text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-200 flex items-center justify-center shrink-0 transition-colors"
                 >
                   <GripVertical className="w-4 h-4" />
                 </div>
@@ -334,10 +369,11 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({
                 <button
                   type="button"
                   onClick={() => {
+                    setOpenMenuRowKey(null);
                     onSelectVideoKey(rowKey);
                     onPlayTrackAtIndex(realIdx);
                   }}
-                  className="flex-1 min-w-0 flex items-center gap-3 text-left cursor-pointer"
+                  className="flex-1 min-w-0 flex items-center gap-2.5 sm:gap-3 text-left cursor-pointer"
                 >
                   <TrackArtwork
                     src={track.thumbnailUrl}
@@ -347,7 +383,7 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({
                   />
                   <div className="min-w-0 flex-1">
                     <p
-                      className={`text-xs sm:text-sm font-medium truncate ${
+                      className={`text-[13px] sm:text-sm font-medium line-clamp-2 leading-snug break-words ${
                         isCurrent
                           ? 'text-amber-500 font-semibold'
                           : 'text-slate-900 dark:text-slate-100'
@@ -355,76 +391,106 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({
                     >
                       {track.title}
                     </p>
-                    <div className="mt-0.5 flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 truncate font-mono-tabular">
+                    <div className="mt-0.5 flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 font-mono-tabular min-w-0">
                       <span className="truncate">{track.author}</span>
-                      <span aria-hidden="true">·</span>
-                      <span>{formatDuration(track.durationSeconds)}</span>
+                      <span aria-hidden="true" className="shrink-0">
+                        ·
+                      </span>
+                      <span className="shrink-0">{formatDuration(track.durationSeconds)}</span>
                       {savedPos > 5 && (
                         <>
-                          <span aria-hidden="true">·</span>
-                          <span>{formatDuration(savedPos)}</span>
+                          <span aria-hidden="true" className="shrink-0">
+                            ·
+                          </span>
+                          <span className="shrink-0 text-amber-600 dark:text-amber-400 font-medium">
+                            En {formatDuration(savedPos)}
+                          </span>
                         </>
                       )}
                     </div>
                   </div>
                 </button>
 
-                <div className="flex items-center gap-0.5 shrink-0">
+                {/* Single ⋯ menu button per queue row */}
+                <div
+                  ref={isMenuOpen ? menuContainerRef : undefined}
+                  className="relative shrink-0"
+                >
                   <button
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation();
                       onSelectVideoKey(rowKey);
-                      onReorderQueueTrack(realIdx, prevTargetRealIdx);
-                    }}
-                    disabled={visibleIdx === 0 || prevTargetRealIdx < 0}
-                    className={`${rIconBtnClass} text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-white/5 disabled:opacity-25 flex items-center justify-center transition-colors cursor-pointer`}
-                    title="Subir pista"
-                    aria-label="Subir pista"
-                  >
-                    <ArrowUp className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onSelectVideoKey(rowKey);
-                      onReorderQueueTrack(realIdx, nextTargetRealIdx);
-                    }}
-                    disabled={
-                      visibleIdx === filteredQueue.length - 1 || nextTargetRealIdx >= queue.length
-                    }
-                    className={`${rIconBtnClass} text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-white/5 disabled:opacity-25 flex items-center justify-center transition-colors cursor-pointer`}
-                    title="Bajar pista"
-                    aria-label="Bajar pista"
-                  >
-                    <ArrowDown className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onSelectVideoKey(rowKey);
-                      onOpenAddToPlaylist(track);
+                      setOpenMenuRowKey((prev) => (prev === rowKey ? null : rowKey));
                     }}
                     className={`${rIconBtnClass} text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-white/5 flex items-center justify-center transition-colors cursor-pointer`}
-                    title="Añadir a lista"
-                    aria-label="Añadir a lista"
+                    title="Acciones de la pista"
+                    aria-label="Acciones de la pista"
+                    aria-expanded={isMenuOpen}
                   >
-                    <BookmarkPlus className="w-4 h-4" />
+                    <MoreVertical className="w-4 h-4" />
                   </button>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onRemoveQueueTrack(realIdx);
-                    }}
-                    className={`${rIconBtnClass} text-slate-500 dark:text-slate-400 hover:text-red-500 dark:hover:text-red-400 hover:bg-slate-200/70 dark:hover:bg-white/5 flex items-center justify-center transition-colors cursor-pointer`}
-                    title="Eliminar de la cola"
-                    aria-label="Eliminar de la cola"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+
+                  {isMenuOpen && (
+                    <div
+                      onClick={(e) => e.stopPropagation()}
+                      className="absolute right-0 top-full mt-1 z-30 w-48 py-1.5 rounded-xl bg-white dark:bg-[#161924] border border-slate-200 dark:border-white/10 shadow-lg divide-y divide-slate-100 dark:divide-white/[0.06]"
+                    >
+                      <div className="py-0.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setOpenMenuRowKey(null);
+                            onOpenAddToPlaylist(track);
+                          }}
+                          className="w-full min-h-[42px] px-3.5 text-left text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/[0.06] flex items-center gap-2.5 transition-colors cursor-pointer"
+                        >
+                          <BookmarkPlus className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" />
+                          <span>Guardar en lista</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={visibleIdx === 0 || prevTargetRealIdx < 0}
+                          onClick={() => {
+                            setOpenMenuRowKey(null);
+                            onReorderQueueTrack(realIdx, prevTargetRealIdx);
+                          }}
+                          className="w-full min-h-[42px] px-3.5 text-left text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/[0.06] disabled:opacity-35 disabled:pointer-events-none flex items-center gap-2.5 transition-colors cursor-pointer"
+                        >
+                          <ArrowUp className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" />
+                          <span>Subir posición</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={
+                            visibleIdx === filteredQueue.length - 1 ||
+                            nextTargetRealIdx >= queue.length
+                          }
+                          onClick={() => {
+                            setOpenMenuRowKey(null);
+                            onReorderQueueTrack(realIdx, nextTargetRealIdx);
+                          }}
+                          className="w-full min-h-[42px] px-3.5 text-left text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/[0.06] disabled:opacity-35 disabled:pointer-events-none flex items-center gap-2.5 transition-colors cursor-pointer"
+                        >
+                          <ArrowDown className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" />
+                          <span>Bajar posición</span>
+                        </button>
+                      </div>
+                      <div className="py-0.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setOpenMenuRowKey(null);
+                            onRemoveQueueTrack(realIdx);
+                          }}
+                          className="w-full min-h-[42px] px-3.5 text-left text-xs sm:text-sm font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10 flex items-center gap-2.5 transition-colors cursor-pointer"
+                        >
+                          <Trash2 className="w-4 h-4 shrink-0" />
+                          <span>Quitar de la cola</span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
             );

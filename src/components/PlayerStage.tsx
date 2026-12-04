@@ -209,21 +209,22 @@ export const PlayerStage: React.FC<PlayerStageProps> = ({
                           onSaveQueueAsPlaylist();
                           setIsQueueSheetOpen(false);
                         }}
-                        className="min-h-[44px] px-3 rounded-xl bg-slate-100 dark:bg-[#090A0F] hover:bg-slate-200 dark:hover:bg-white/10 border border-slate-200 dark:border-white/10 text-xs sm:text-[13px] font-medium text-slate-700 dark:text-slate-200 flex items-center gap-1.5 transition-colors cursor-pointer"
+                        className="w-9 h-9 rounded-xl bg-slate-100 dark:bg-[#090A0F] hover:bg-slate-200 dark:hover:bg-white/10 border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-200 flex items-center justify-center transition-colors cursor-pointer"
                         title="Guardar cola actual como lista"
+                        aria-label="Guardar cola actual como lista"
                       >
                         <FolderPlus className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" />
-                        <span>Guardar como lista</span>
                       </button>
                     )}
 
                     <button
                       type="button"
                       onClick={() => setIsQueueSheetOpen(false)}
-                      className="min-h-[44px] min-w-[44px] rounded-xl text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 flex items-center justify-center transition-colors cursor-pointer"
+                      className="w-9 h-9 rounded-xl text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 flex items-center justify-center transition-colors cursor-pointer"
+                      title="Cerrar cola"
                       aria-label="Cerrar cola"
                     >
-                      <X className="w-5 h-5" />
+                      <X className="w-4 h-4" />
                     </button>
                   </div>
                 </div>

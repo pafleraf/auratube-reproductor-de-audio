@@ -203,7 +203,10 @@ export const LibraryWorkspace: React.FC<LibraryWorkspaceProps> = ({
             onSelectPlaylist={onSelectPlaylist}
             onCreatePlaylist={onCreatePlaylist}
             onAddTrackToPlaylist={onAddTrackToPlaylist}
-            onPlayEntirePlaylist={onPlayEntirePlaylist}
+            onPlayEntirePlaylist={(pl, startIndex) => {
+              onPlayEntirePlaylist(pl, startIndex);
+              if (!isSplitLayout) onSelectTab('player');
+            }}
             onDeletePlaylist={onDeletePlaylist}
             onReorderPlaylistTrack={onReorderPlaylistTrack}
             onRemoveTrackFromPlaylist={onRemoveTrackFromPlaylist}
@@ -224,7 +227,6 @@ export const LibraryWorkspace: React.FC<LibraryWorkspaceProps> = ({
               onPlaySpecificTrack(track, resumeSec);
               if (!isSplitLayout) onSelectTab('player');
             }}
-            onReorderHistoryByIds={onReorderHistoryByIds}
             onEnqueueTrack={(track) => onEnqueueSingleTrack(track)}
             onOpenAddToPlaylist={onOpenAddToPlaylist}
             onDeleteHistoryItem={onDeleteHistoryItem}

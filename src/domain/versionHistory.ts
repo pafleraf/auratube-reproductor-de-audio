@@ -5,7 +5,7 @@ export interface VersionReleaseEntry {
   highlights: ReadonlyArray<string>;
 }
 
-export const APP_VERSION = '2.8.0';
+export const APP_VERSION = '2.8.3';
 export const APP_RELEASE_DATE = '2026-12-04';
 
 /**
@@ -13,6 +13,33 @@ export const APP_RELEASE_DATE = '2026-12-04';
  * NOTE: Intentionally not rendered or exposed in the UI until explicitly requested.
  */
 export const VERSION_HISTORY: ReadonlyArray<VersionReleaseEntry> = [
+  {
+    version: '2.8.3',
+    date: '2026-12-04',
+    title: 'Botones de cabecera compactos solo con icono en Cola y Listas',
+    highlights: [
+      'Conversión de los botones "Guardar como lista" (cabecera de Cola), "Actual" y "Reproducir" (cabecera de Lista activa) en botones compactos de 36×36 px solo con icono.',
+    ],
+  },
+  {
+    version: '2.8.2',
+    date: '2026-12-04',
+    title: 'Menú contextual único (⋯) y títulos de dos líneas en Cola de reproducción y Canales',
+    highlights: [
+      'Sustitución de los 4–5 botones en línea de cada fila en la hoja de Cola de reproducción y en Canales por un único botón de menú contextual (⋯).',
+      'Títulos en hasta dos líneas (line-clamp-2) y tirador de arrastre compacto en la Cola para aprovechar todo el ancho en pantallas móviles.',
+    ],
+  },
+  {
+    version: '2.8.1',
+    date: '2026-12-04',
+    title: 'Optimización de espacio en Biblioteca móvil con menú contextual por pista y títulos en dos líneas',
+    highlights: [
+      'Sustitución de las hileras de 4–5 botones por fila en Listas e Historial por un único botón de menú contextual (⋯) de 44×44 px.',
+      'Títulos de pistas con soporte de hasta dos líneas (line-clamp-2) para lectura completa en pantallas estrechas de teléfono.',
+      'Eliminación de los controles manuales de subir/bajar en el Historial para mantener el orden cronológico natural y cabecera adaptable con flex-wrap en la lista activa.',
+    ],
+  },
   {
     version: '2.8.0',
     date: '2026-12-04',
