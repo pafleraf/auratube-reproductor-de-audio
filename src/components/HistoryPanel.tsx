@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { ArrowDown, ArrowUp, BookmarkPlus, History, Plus, Search, Trash2 } from 'lucide-react';
 import { HistoryItem, Track } from '../types';
-import { ButtonScale } from '../domain/storageKeys';
 import { filterHistoryItems } from '../domain/library';
 import { formatDuration, formatRelativeTime } from '../utils/youtube';
 import { ListeningHistoryChart } from './ListeningHistoryChart';
@@ -12,17 +11,16 @@ interface HistoryPanelProps {
   savedPositions: Record<string, number>;
   dailyListeningSeconds: Record<string, number>;
   selectedVideoKey: string | null;
-  isMobileLandscape: boolean;
-  rightBtnScale: ButtonScale;
+  rActionBtnClass: string;
   rIconBtnClass: string;
   rRowArtworkClass: string;
-  tabTransitionClass: string;
   onSelectVideoKey: (key: string) => void;
   onPlayHistoryTrack: (track: Track, resumeSec: number) => void;
   onReorderHistoryByIds: (sourceId: string, targetId: string) => void;
   onEnqueueTrack: (track: Track) => void;
   onOpenAddToPlaylist: (track: Track) => void;
   onDeleteHistoryItem: (itemId: string) => void;
+  onClearHistory: () => void;
 }
 
 export const HistoryPanel: React.FC<HistoryPanelProps> = ({
@@ -30,17 +28,16 @@ export const HistoryPanel: React.FC<HistoryPanelProps> = ({
   savedPositions,
   dailyListeningSeconds,
   selectedVideoKey,
-  isMobileLandscape,
-  rightBtnScale,
+  rActionBtnClass,
   rIconBtnClass,
   rRowArtworkClass,
-  tabTransitionClass,
   onSelectVideoKey,
   onPlayHistoryTrack,
   onReorderHistoryByIds,
   onEnqueueTrack,
   onOpenAddToPlaylist,
   onDeleteHistoryItem,
+  onClearHistory,
 }) => {
   const [historySearch, setHistorySearch] = useState('');
 
@@ -67,39 +64,55 @@ export const HistoryPanel: React.FC<HistoryPanelProps> = ({
   };
 
   return (
-    <div
-      key="tab-panel-history"
-      className={`flex-1 min-h-0 flex flex-col overflow-hidden ${tabTransitionClass}`}
-    >
+    <div className="space-y-3 pt-4 border-t border-slate-200 dark:border-white/[0.08]">
+      {/* Section Header */}
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <History className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" />
+          <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+            Historial
+          </h3>
+          <span className="text-xs font-mono-tabular text-slate-500 dark:text-slate-400">
+            ({history.length})
+          </span>
+        </div>
+
+        {history.length > 0 && (
+          <button
+            type="button"
+            onClick={onClearHistory}
+            title="Limpiar historial"
+            className={`${rActionBtnClass} bg-slate-100 dark:bg-[#090A0F] border border-slate-200 dark:border-white/10 font-medium text-slate-600 dark:text-slate-300 hover:text-red-500 dark:hover:text-red-400 flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer`}
+          >
+            <Trash2 className="w-4 h-4 shrink-0" />
+            <span>Limpiar</span>
+          </button>
+        )}
+      </div>
+
+      {/* Native CSS 7-Day Listening Chart */}
       <ListeningHistoryChart
         dailyListeningSeconds={dailyListeningSeconds}
         history={history}
-        compact={isMobileLandscape}
       />
 
-      <div
-        className={`${
-          isMobileLandscape ? 'p-2' : 'p-3 sm:p-4'
-        } border-b border-slate-200 dark:border-white/[0.06] shrink-0`}
-      >
-        <div className="relative flex items-center">
-          <Search className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 absolute left-3 pointer-events-none" />
-          <input
-            type="text"
-            value={historySearch}
-            onChange={(e) => setHistorySearch(e.target.value)}
-            placeholder="Filtrar historial por título o canal..."
-            className={`w-full ${
-              rightBtnScale === 'sm' ? 'min-h-[32px] text-xs' : 'min-h-[38px] text-xs sm:text-sm'
-            } pl-8 pr-3 rounded-xl bg-slate-50 dark:bg-[#090A0F] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-amber-500`}
-          />
-        </div>
+      {/* History Filter Input */}
+      <div className="relative flex items-center">
+        <Search className="w-4 h-4 text-slate-400 dark:text-slate-500 absolute left-3.5 pointer-events-none" />
+        <input
+          type="text"
+          value={historySearch}
+          onChange={(e) => setHistorySearch(e.target.value)}
+          placeholder="Filtrar historial por título o canal..."
+          className="w-full min-h-[44px] text-xs sm:text-sm pl-9 pr-3 rounded-xl bg-slate-50 dark:bg-[#090A0F] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-slate-400 dark:focus:border-white/30"
+        />
       </div>
 
-      <div className="flex-1 min-h-0 overflow-y-auto custom-scroll p-2.5 sm:p-4 divide-y divide-slate-100 dark:divide-white/[0.05]">
+      {/* History Items List */}
+      <div className="divide-y divide-slate-100 dark:divide-white/[0.05]">
         {filteredHistory.length === 0 ? (
-          <div className="h-full flex flex-col items-center justify-center text-center text-slate-500 dark:text-slate-400 p-4">
-            <History className="w-8 h-8 text-slate-400 dark:text-slate-600 mb-2" />
+          <div className="py-8 flex flex-col items-center justify-center text-center text-slate-500 dark:text-slate-400">
+            <History className="w-7 h-7 text-slate-400 dark:text-slate-600 mb-1.5" />
             <p className="text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-300">
               Sin historial de escucha
             </p>
@@ -129,20 +142,19 @@ export const HistoryPanel: React.FC<HistoryPanelProps> = ({
                     handleReorderFiltered(fromIdx, idx);
                   }
                 }}
-                className={`${
-                  rightBtnScale === 'sm' ? 'py-1.5 px-1.5' : 'py-2 px-2'
-                } flex items-center justify-between gap-2 rounded-xl transition-colors ${
+                className={`py-2 px-2 flex items-center justify-between gap-2 rounded-xl transition-colors ${
                   isSelected
-                    ? 'bg-slate-100 dark:bg-white/[0.06] border border-amber-500/40 dark:border-amber-500/30'
-                    : 'hover:bg-slate-100/80 dark:hover:bg-white/[0.03] border border-transparent'
+                    ? 'bg-slate-100 dark:bg-white/[0.06]'
+                    : 'hover:bg-slate-100/80 dark:hover:bg-white/[0.03]'
                 }`}
               >
                 <button
+                  type="button"
                   onClick={() => {
                     onSelectVideoKey(rowKey);
                     onPlayHistoryTrack(item.track, resumeSec);
                   }}
-                  className="flex-1 min-w-0 flex items-center gap-2.5 text-left cursor-pointer"
+                  className="flex-1 min-w-0 flex items-center gap-3 text-left cursor-pointer"
                 >
                   <TrackArtwork
                     src={item.track.thumbnailUrl}
@@ -150,31 +162,17 @@ export const HistoryPanel: React.FC<HistoryPanelProps> = ({
                     className={rRowArtworkClass}
                   />
                   <div className="min-w-0 flex-1">
-                    <p
-                      className={`${
-                        rightBtnScale === 'sm' ? 'text-xs' : 'text-xs sm:text-sm'
-                      } font-medium text-slate-900 dark:text-slate-100 truncate`}
-                    >
+                    <p className="text-xs sm:text-sm font-medium text-slate-900 dark:text-slate-100 truncate">
                       {item.track.title}
                     </p>
-                    <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 font-mono-tabular truncate">
-                      <span className="font-sans truncate">{item.track.author}</span>
-                      {item.track.isLocalVgm && item.track.vgmMetadata?.chips[0] && (
-                        <>
-                          <span aria-hidden="true">·</span>
-                          <span className="text-amber-600 dark:text-amber-400 truncate">
-                            {item.track.vgmMetadata.chips[0]}
-                          </span>
-                        </>
-                      )}
+                    <div className="mt-0.5 flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 font-mono-tabular truncate">
+                      <span className="truncate">{item.track.author}</span>
                       <span aria-hidden="true">·</span>
-                      <span className="font-sans">{formatRelativeTime(item.playedAt)}</span>
+                      <span>{formatRelativeTime(item.playedAt)}</span>
                       {resumeSec > 5 && (
                         <>
                           <span aria-hidden="true">·</span>
-                          <span className="text-amber-600 dark:text-amber-400">
-                            En {formatDuration(resumeSec)}
-                          </span>
+                          <span>En {formatDuration(resumeSec)}</span>
                         </>
                       )}
                     </div>
@@ -183,6 +181,7 @@ export const HistoryPanel: React.FC<HistoryPanelProps> = ({
 
                 <div className="flex items-center gap-0.5 shrink-0">
                   <button
+                    type="button"
                     onClick={(e) => {
                       e.stopPropagation();
                       onSelectVideoKey(rowKey);
@@ -193,9 +192,10 @@ export const HistoryPanel: React.FC<HistoryPanelProps> = ({
                     title="Subir en el historial"
                     aria-label="Subir en el historial"
                   >
-                    <ArrowUp className="w-3.5 h-3.5" />
+                    <ArrowUp className="w-4 h-4" />
                   </button>
                   <button
+                    type="button"
                     onClick={(e) => {
                       e.stopPropagation();
                       onSelectVideoKey(rowKey);
@@ -206,9 +206,10 @@ export const HistoryPanel: React.FC<HistoryPanelProps> = ({
                     title="Bajar en el historial"
                     aria-label="Bajar en el historial"
                   >
-                    <ArrowDown className="w-3.5 h-3.5" />
+                    <ArrowDown className="w-4 h-4" />
                   </button>
                   <button
+                    type="button"
                     onClick={(e) => {
                       e.stopPropagation();
                       onSelectVideoKey(rowKey);
@@ -218,21 +219,23 @@ export const HistoryPanel: React.FC<HistoryPanelProps> = ({
                     title="Añadir a la cola"
                     aria-label="Añadir a la cola"
                   >
-                    <Plus className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                    <Plus className="w-4 h-4" />
                   </button>
                   <button
+                    type="button"
                     onClick={(e) => {
                       e.stopPropagation();
                       onSelectVideoKey(rowKey);
                       onOpenAddToPlaylist(item.track);
                     }}
-                    className={`${rIconBtnClass} text-slate-500 dark:text-slate-400 hover:text-amber-600 dark:hover:text-amber-400 hover:bg-slate-200/70 dark:hover:bg-white/5 flex items-center justify-center transition-colors cursor-pointer`}
+                    className={`${rIconBtnClass} text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-white/5 flex items-center justify-center transition-colors cursor-pointer`}
                     title="Guardar en lista"
                     aria-label="Guardar en lista"
                   >
-                    <BookmarkPlus className="w-3.5 h-3.5" />
+                    <BookmarkPlus className="w-4 h-4" />
                   </button>
                   <button
+                    type="button"
                     onClick={(e) => {
                       e.stopPropagation();
                       onDeleteHistoryItem(item.id);
@@ -241,7 +244,7 @@ export const HistoryPanel: React.FC<HistoryPanelProps> = ({
                     title="Eliminar del historial"
                     aria-label="Eliminar del historial"
                   >
-                    <Trash2 className="w-3.5 h-3.5" />
+                    <Trash2 className="w-4 h-4" />
                   </button>
                 </div>
               </div>

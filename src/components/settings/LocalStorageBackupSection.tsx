@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Download, FileJson, HardDrive, Upload } from 'lucide-react';
+import { Download, HardDrive, Upload } from 'lucide-react';
 import {
   AuraTubeLibraryBackup,
   createLibraryBackupPayload,
@@ -32,11 +32,6 @@ export const LocalStorageBackupSection: React.FC<LocalStorageBackupSectionProps>
   const [importMode, setImportMode] = useState<'merge' | 'replace'>('merge');
   const [lastExportLabel, setLastExportLabel] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-
-  const totalPlaylistTracks = playlists.reduce(
-    (acc, pl) => acc + pl.tracks.length,
-    0
-  );
 
   const handleExportJson = () => {
     try {
@@ -105,96 +100,33 @@ export const LocalStorageBackupSection: React.FC<LocalStorageBackupSectionProps>
   return (
     <div className="pt-4 border-t border-slate-200 dark:border-white/10 space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-xs sm:text-sm font-semibold font-display text-slate-900 dark:text-white flex items-center gap-1.5">
-          <HardDrive className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-          <span>03. Almacenamiento Local y Copia JSON</span>
+        <h3 className="text-xs sm:text-[13px] font-semibold text-slate-900 dark:text-white flex items-center gap-1.5">
+          <HardDrive className="w-4 h-4 text-slate-500 dark:text-slate-400" />
+          <span>Copia de seguridad</span>
         </h3>
-        <span className="px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-[10px] font-semibold font-mono-tabular text-emerald-700 dark:text-emerald-300">
-          localStorage Activo
+        <span className="text-xs font-mono-tabular text-slate-500 dark:text-slate-400">
+          {playlists.length} listas · {subscriptions.length} canales · {history.length} historial
         </span>
       </div>
 
-      <p className="text-[11px] text-slate-500 dark:text-slate-400">
-        Tus listas, pistas en cola, canales suscritos, historial y posiciones se guardan automáticamente en el almacenamiento local (`localStorage`) de este dispositivo.
-      </p>
-
-      {/* Live localStorage Summary Metrics */}
-      <div className="grid grid-cols-4 gap-1.5 bg-slate-100/90 dark:bg-[#090A0F] p-2.5 rounded-xl border border-slate-200 dark:border-white/10">
-        <div className="text-center">
-          <span className="block text-xs sm:text-sm font-bold font-mono-tabular text-slate-900 dark:text-white">
-            {playlists.length}
-          </span>
-          <span className="block text-[10px] text-slate-500 dark:text-slate-400 truncate">
-            Listas ({totalPlaylistTracks})
-          </span>
-        </div>
-        <div className="text-center border-l border-slate-200 dark:border-white/10">
-          <span className="block text-xs sm:text-sm font-bold font-mono-tabular text-slate-900 dark:text-white">
-            {queue.length}
-          </span>
-          <span className="block text-[10px] text-slate-500 dark:text-slate-400 truncate">
-            Pistas cola
-          </span>
-        </div>
-        <div className="text-center border-l border-slate-200 dark:border-white/10">
-          <span className="block text-xs sm:text-sm font-bold font-mono-tabular text-slate-900 dark:text-white">
-            {subscriptions.length}
-          </span>
-          <span className="block text-[10px] text-slate-500 dark:text-slate-400 truncate">
-            Canales
-          </span>
-        </div>
-        <div className="text-center border-l border-slate-200 dark:border-white/10">
-          <span className="block text-xs sm:text-sm font-bold font-mono-tabular text-slate-900 dark:text-white">
-            {history.length}
-          </span>
-          <span className="block text-[10px] text-slate-500 dark:text-slate-400 truncate">
-            Historial
-          </span>
-        </div>
-      </div>
-
       {/* Export Library to JSON File */}
-      <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#090A0F] border border-slate-200 dark:border-white/10 space-y-2">
-        <div className="flex items-center justify-between gap-2">
-          <div className="min-w-0">
-            <span className="block text-xs font-semibold text-slate-800 dark:text-slate-100">
-              Exportar copia de seguridad (.json)
-            </span>
-            <span className="block text-[11px] text-slate-500 dark:text-slate-400">
-              Descarga un archivo JSON con todas tus listas, pistas, canales, historial y posiciones.
-            </span>
-          </div>
-          <FileJson className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0" />
-        </div>
+      <button
+        type="button"
+        onClick={handleExportJson}
+        className="w-full min-h-[44px] px-4 rounded-xl bg-slate-900 dark:bg-white hover:opacity-90 text-white dark:text-slate-950 font-semibold text-xs sm:text-[13px] flex items-center justify-center gap-2 transition-opacity cursor-pointer"
+      >
+        <Download className="w-4 h-4 shrink-0" />
+        <span>Exportar copia en archivo JSON</span>
+      </button>
 
-        <button
-          type="button"
-          onClick={handleExportJson}
-          className="w-full min-h-[38px] px-3.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-xs"
-        >
-          <Download className="w-4 h-4 shrink-0" />
-          <span>Exportar datos en archivo JSON</span>
-        </button>
-
-        {lastExportLabel && (
-          <p className="text-[11px] font-mono-tabular text-emerald-600 dark:text-emerald-400 text-center">
-            Última exportación: {lastExportLabel}
-          </p>
-        )}
-      </div>
+      {lastExportLabel && (
+        <p className="text-xs font-mono-tabular text-slate-500 dark:text-slate-400 text-center">
+          Última exportación: {lastExportLabel}
+        </p>
+      )}
 
       {/* Import / Restore from JSON File */}
       <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#090A0F] border border-slate-200 dark:border-white/10 space-y-2.5">
-        <div>
-          <span className="block text-xs font-semibold text-slate-800 dark:text-slate-100">
-            Importar o restaurar desde archivo JSON
-          </span>
-          <span className="block text-[11px] text-slate-500 dark:text-slate-400">
-            Elige cómo deseas aplicar el archivo JSON sobre los datos guardados en `localStorage`:
-          </span>
-        </div>
-
         <div
           role="group"
           aria-label="Modo de importación de archivo JSON"
@@ -204,25 +136,25 @@ export const LocalStorageBackupSection: React.FC<LocalStorageBackupSectionProps>
             type="button"
             onClick={() => setImportMode('merge')}
             aria-pressed={importMode === 'merge'}
-            className={`min-h-[34px] px-2.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+            className={`min-h-[44px] px-2.5 rounded-lg text-xs sm:text-[13px] font-medium transition-colors cursor-pointer ${
               importMode === 'merge'
                 ? 'bg-amber-500 text-slate-950 font-semibold shadow-xs'
                 : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
-            Fusionar con mis datos
+            Fusionar datos
           </button>
           <button
             type="button"
             onClick={() => setImportMode('replace')}
             aria-pressed={importMode === 'replace'}
-            className={`min-h-[34px] px-2.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+            className={`min-h-[44px] px-2.5 rounded-lg text-xs sm:text-[13px] font-medium transition-colors cursor-pointer ${
               importMode === 'replace'
                 ? 'bg-amber-500 text-slate-950 font-semibold shadow-xs'
                 : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
-            Reemplazar biblioteca
+            Reemplazar todo
           </button>
         </div>
 
@@ -237,14 +169,10 @@ export const LocalStorageBackupSection: React.FC<LocalStorageBackupSectionProps>
         <button
           type="button"
           onClick={() => fileInputRef.current?.click()}
-          className="w-full min-h-[38px] px-3.5 rounded-xl bg-white dark:bg-[#12151E] border border-slate-300 dark:border-white/15 hover:border-amber-500/50 text-slate-800 dark:text-slate-100 font-semibold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
+          className="w-full min-h-[44px] px-3.5 rounded-xl bg-white dark:bg-[#12151E] border border-slate-300 dark:border-white/15 hover:bg-slate-100 dark:hover:bg-white/10 text-slate-800 dark:text-slate-100 font-medium text-xs sm:text-[13px] flex items-center justify-center gap-2 transition-colors cursor-pointer"
         >
-          <Upload className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
-          <span>
-            {importMode === 'merge'
-              ? 'Seleccionar archivo JSON para fusionar'
-              : 'Seleccionar archivo JSON para reemplazar'}
-          </span>
+          <Upload className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" />
+          <span>Importar archivo JSON</span>
         </button>
       </div>
     </div>

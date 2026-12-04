@@ -1,12 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import {
-  CheckCheck,
-  FolderPlus,
-  History,
-  ListMusic,
-  Radio,
-  Trash2,
-} from 'lucide-react';
+import React, { useState } from 'react';
+import { CheckCheck, Library, Radio } from 'lucide-react';
 import {
   ActiveTab,
   ChannelEpisode,
@@ -15,9 +8,6 @@ import {
   SubscribedChannel,
   Track,
 } from '../types';
-import { ButtonScale } from '../domain/storageKeys';
-import { filterQueueTracks } from '../domain/library';
-import { QueuePanel } from './QueuePanel';
 import { ChannelsPanel } from './ChannelsPanel';
 import { PlaylistsPanel } from './PlaylistsPanel';
 import { HistoryPanel } from './HistoryPanel';
@@ -27,18 +17,13 @@ interface LibraryWorkspaceProps {
   rightActiveTab: Exclude<ActiveTab, 'player'>;
   isSplitLayout: boolean;
   isMobileLandscape: boolean;
-  rightBtnScale: ButtonScale;
   rActionBtnClass: string;
   rIconBtnClass: string;
   rRowArtworkClass: string;
   tabTransitionClass: string;
-  queue: Track[];
-  currentIndex: number;
   currentTrack: Track | undefined;
   isPlaying: boolean;
   savedPositions: Record<string, number>;
-  newlyQueuedVideoId: string | null;
-  queueListRef: React.RefObject<HTMLDivElement | null>;
   subscriptions: SubscribedChannel[];
   selectedChannelFilter: string;
   displayedChannelEpisodes: ChannelEpisode[];
@@ -51,11 +36,6 @@ interface LibraryWorkspaceProps {
   history: HistoryItem[];
   dailyListeningSeconds: Record<string, number>;
   onSelectTab: (tab: ActiveTab) => void;
-  onPlayTrackAtIndex: (index: number) => void;
-  onReorderQueueTrack: (fromIndex: number, toIndex: number) => void;
-  onRemoveQueueTrack: (index: number) => void;
-  onSaveQueueAsPlaylist: (onSwitchToPlaylists: () => void) => void;
-  onDropVgmFiles: (files: FileList | File[]) => void;
   onSelectChannelFilter: (filter: string) => void;
   onSubscribeByQuery: (query: string) => Promise<boolean>;
   onRefreshChannelsFeed: () => Promise<void>;
@@ -83,18 +63,13 @@ export const LibraryWorkspace: React.FC<LibraryWorkspaceProps> = ({
   rightActiveTab,
   isSplitLayout,
   isMobileLandscape,
-  rightBtnScale,
   rActionBtnClass,
   rIconBtnClass,
   rRowArtworkClass,
   tabTransitionClass,
-  queue,
-  currentIndex,
   currentTrack,
   isPlaying,
   savedPositions,
-  newlyQueuedVideoId,
-  queueListRef,
   subscriptions,
   selectedChannelFilter,
   displayedChannelEpisodes,
@@ -107,11 +82,6 @@ export const LibraryWorkspace: React.FC<LibraryWorkspaceProps> = ({
   history,
   dailyListeningSeconds,
   onSelectTab,
-  onPlayTrackAtIndex,
-  onReorderQueueTrack,
-  onRemoveQueueTrack,
-  onSaveQueueAsPlaylist,
-  onDropVgmFiles,
   onSelectChannelFilter,
   onSubscribeByQuery,
   onRefreshChannelsFeed,
@@ -133,145 +103,137 @@ export const LibraryWorkspace: React.FC<LibraryWorkspaceProps> = ({
   onClearHistory,
   onOpenAddToPlaylist,
 }) => {
-  const [queueSearch, setQueueSearch] = useState('');
   const [selectedVideoKey, setSelectedVideoKey] = useState<string | null>(null);
-
-  const filteredQueue = useMemo(
-    () => filterQueueTracks(queue, queueSearch),
-    [queue, queueSearch]
-  );
 
   return (
     <section
-      className={`flex-1 min-w-0 h-full min-h-0 flex flex-col bg-white dark:bg-[#12151E] border border-slate-200/90 dark:border-white/[0.07] shadow-sm dark:shadow-none rounded-2xl overflow-hidden transition-colors duration-300 ${
+      className={`flex-1 min-w-0 h-full min-h-0 flex flex-col bg-white dark:bg-[#12151E] border border-slate-200/90 dark:border-white/[0.07] shadow-sm dark:shadow-none rounded-2xl overflow-hidden transition-colors duration-200 ${
         !isSplitLayout && activeTab === 'player' ? 'hidden' : 'flex'
       }`}
     >
-      {/* Right Panel Sub-Header */}
+      {/* Workspace Header */}
       <div
         className={`${
-          isMobileLandscape ? 'px-2.5 py-1.5' : 'px-3 sm:px-5 py-2'
+          isMobileLandscape ? 'px-3 py-2' : 'px-4 sm:px-5 py-2.5'
         } w-full min-w-0 border-b border-slate-200 dark:border-white/[0.07] flex items-center justify-between gap-2 shrink-0 overflow-hidden`}
       >
-        <div
-          key={`header-${rightActiveTab}`}
-          className={`flex items-center gap-2 min-w-0 ${tabTransitionClass}`}
-        >
-          {rightActiveTab === 'queue' && (
-            <>
-              <ListMusic className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
-              <h2 className="text-xs sm:text-sm font-semibold font-display text-slate-900 dark:text-white truncate">
-                Cola de reproducción
-              </h2>
-              <span className="text-[11px] font-mono-tabular text-slate-500 dark:text-slate-400">
-                (
-                {queueSearch.trim()
-                  ? `${filteredQueue.length}/${queue.length}`
-                  : queue.length}
-                )
-              </span>
-            </>
-          )}
-          {rightActiveTab === 'channels' && (
-            <>
-              <Radio className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
-              <h2 className="text-xs sm:text-sm font-semibold font-display text-slate-900 dark:text-white truncate">
-                Canales suscritos
-              </h2>
-              <span className="text-[11px] font-mono-tabular text-slate-500 dark:text-slate-400">
-                ({displayedChannelEpisodes.length})
-              </span>
-            </>
-          )}
-          {rightActiveTab === 'playlists' && (
-            <>
-              <FolderPlus className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
-              <h2 className="text-xs sm:text-sm font-semibold font-display text-slate-900 dark:text-white truncate">
-                Listas de reproducción
-              </h2>
-              <span className="text-[11px] font-mono-tabular text-slate-500 dark:text-slate-400">
-                ({playlists.length})
-              </span>
-            </>
-          )}
-          {rightActiveTab === 'history' && (
-            <>
-              <History className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
-              <h2 className="text-xs sm:text-sm font-semibold font-display text-slate-900 dark:text-white truncate">
-                Historial de escucha
-              </h2>
-              <span className="text-[11px] font-mono-tabular text-slate-500 dark:text-slate-400">
-                ({history.length})
-              </span>
-            </>
-          )}
-        </div>
-
-        <div className="flex items-center gap-1 shrink-0">
-          {rightActiveTab === 'queue' && queue.length > 0 && (
+        {isSplitLayout ? (
+          /* Desktop / Split-View Switcher between Biblioteca and Canales */
+          <div className="flex items-center gap-1.5">
             <button
-              onClick={() => onSaveQueueAsPlaylist(() => onSelectTab('playlists'))}
-              className={`${rActionBtnClass} bg-slate-50 dark:bg-[#090A0F] border border-slate-200 dark:border-white/10 hover:border-amber-500/40 font-medium text-slate-700 dark:text-slate-200 flex items-center justify-center gap-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer`}
-              title="Guardar cola actual como lista"
-              aria-label="Guardar cola actual como lista"
+              type="button"
+              onClick={() => onSelectTab('library')}
+              className={`min-h-[44px] px-3.5 rounded-xl text-xs sm:text-sm font-medium inline-flex items-center gap-2 transition-colors cursor-pointer ${
+                rightActiveTab === 'library'
+                  ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-950 font-semibold'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+              }`}
             >
-              <FolderPlus className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
-              <span className="hidden md:inline">Guardar</span>
+              <Library className="w-4 h-4 shrink-0" />
+              <span>Biblioteca</span>
             </button>
-          )}
+            <button
+              type="button"
+              onClick={() => onSelectTab('channels')}
+              className={`min-h-[44px] px-3.5 rounded-xl text-xs sm:text-sm font-medium inline-flex items-center gap-2 transition-colors cursor-pointer ${
+                rightActiveTab === 'channels'
+                  ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-950 font-semibold'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              <Radio className="w-4 h-4 shrink-0" />
+              <span>Canales</span>
+              {newCountByChannel.total > 0 && (
+                <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" />
+              )}
+            </button>
+          </div>
+        ) : (
+          <div
+            key={`header-${rightActiveTab}`}
+            className={`flex items-center gap-2 min-w-0 ${tabTransitionClass}`}
+          >
+            {rightActiveTab === 'library' ? (
+              <>
+                <Library className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" />
+                <h2 className="text-sm sm:text-base font-semibold text-slate-900 dark:text-white truncate">
+                  Biblioteca
+                </h2>
+              </>
+            ) : (
+              <>
+                <Radio className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" />
+                <h2 className="text-sm sm:text-base font-semibold text-slate-900 dark:text-white truncate">
+                  Canales
+                </h2>
+              </>
+            )}
+          </div>
+        )}
 
+        <div className="flex items-center gap-1.5 shrink-0">
           {rightActiveTab === 'channels' && newCountByChannel.total > 0 && (
             <button
+              type="button"
               onClick={onMarkAllEpisodesAsSeen}
-              className={`${rActionBtnClass} bg-slate-50 dark:bg-[#090A0F] border border-slate-200 dark:border-white/10 hover:border-amber-500/40 font-medium text-amber-600 dark:text-amber-400 flex items-center justify-center gap-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer`}
-              title="Marcar todos los episodios nuevos como vistos"
-              aria-label="Marcar todos los episodios nuevos como vistos"
+              className={`${rActionBtnClass} bg-slate-100 dark:bg-[#090A0F] border border-slate-200 dark:border-white/10 font-medium text-slate-700 dark:text-slate-200 flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer`}
+              title="Marcar episodios nuevos como vistos"
             >
-              <CheckCheck className="w-3.5 h-3.5 shrink-0" />
-              <span className="hidden md:inline">Vistos</span>
-            </button>
-          )}
-
-          {rightActiveTab === 'history' && history.length > 0 && (
-            <button
-              onClick={onClearHistory}
-              title="Limpiar historial"
-              aria-label="Limpiar historial"
-              className={`${rActionBtnClass} bg-slate-50 dark:bg-[#090A0F] border border-slate-200 dark:border-white/10 hover:border-red-500/40 font-medium text-slate-700 dark:text-slate-300 hover:text-red-500 dark:hover:text-red-300 flex items-center justify-center gap-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer`}
-            >
-              <Trash2 className="w-3.5 h-3.5 shrink-0" />
-              <span className="hidden md:inline">Limpiar</span>
+              <CheckCheck className="w-4 h-4 shrink-0" />
+              <span>Marcar vistos</span>
             </button>
           )}
         </div>
       </div>
 
-      {rightActiveTab === 'queue' && (
-        <QueuePanel
-          queue={queue}
-          filteredQueue={filteredQueue}
-          currentIndex={currentIndex}
-          isPlaying={isPlaying}
-          savedPositions={savedPositions}
-          queueSearch={queueSearch}
-          selectedVideoKey={selectedVideoKey}
-          newlyQueuedVideoId={newlyQueuedVideoId}
-          queueListRef={queueListRef}
-          isMobileLandscape={isMobileLandscape}
-          rightBtnScale={rightBtnScale}
-          rIconBtnClass={rIconBtnClass}
-          rRowArtworkClass={rRowArtworkClass}
-          tabTransitionClass={tabTransitionClass}
-          onChangeQueueSearch={setQueueSearch}
-          onSelectVideoKey={setSelectedVideoKey}
-          onPlayTrackAtIndex={onPlayTrackAtIndex}
-          onReorderQueueTrack={onReorderQueueTrack}
-          onRemoveQueueTrack={onRemoveQueueTrack}
-          onOpenAddToPlaylist={onOpenAddToPlaylist}
-          onDropVgmFiles={onDropVgmFiles}
-        />
+      {/* Unified Biblioteca View: Playlists at top + History below on the same screen */}
+      {rightActiveTab === 'library' && (
+        <div
+          key="tab-panel-library"
+          className={`flex-1 min-h-0 overflow-y-auto custom-scroll p-3.5 sm:p-5 space-y-6 ${tabTransitionClass}`}
+        >
+          <PlaylistsPanel
+            playlists={playlists}
+            activePlaylist={activePlaylist}
+            currentTrack={currentTrack}
+            selectedVideoKey={selectedVideoKey}
+            rActionBtnClass={rActionBtnClass}
+            rIconBtnClass={rIconBtnClass}
+            rRowArtworkClass={rRowArtworkClass}
+            onSelectPlaylist={onSelectPlaylist}
+            onCreatePlaylist={onCreatePlaylist}
+            onAddTrackToPlaylist={onAddTrackToPlaylist}
+            onPlayEntirePlaylist={onPlayEntirePlaylist}
+            onDeletePlaylist={onDeletePlaylist}
+            onReorderPlaylistTrack={onReorderPlaylistTrack}
+            onRemoveTrackFromPlaylist={onRemoveTrackFromPlaylist}
+            onEnqueueTrack={(track) => onEnqueueSingleTrack(track)}
+            onSelectVideoKey={setSelectedVideoKey}
+          />
+
+          <HistoryPanel
+            history={history}
+            savedPositions={savedPositions}
+            dailyListeningSeconds={dailyListeningSeconds}
+            selectedVideoKey={selectedVideoKey}
+            rActionBtnClass={rActionBtnClass}
+            rIconBtnClass={rIconBtnClass}
+            rRowArtworkClass={rRowArtworkClass}
+            onSelectVideoKey={setSelectedVideoKey}
+            onPlayHistoryTrack={(track, resumeSec) => {
+              onPlaySpecificTrack(track, resumeSec);
+              if (!isSplitLayout) onSelectTab('player');
+            }}
+            onReorderHistoryByIds={onReorderHistoryByIds}
+            onEnqueueTrack={(track) => onEnqueueSingleTrack(track)}
+            onOpenAddToPlaylist={onOpenAddToPlaylist}
+            onDeleteHistoryItem={onDeleteHistoryItem}
+            onClearHistory={onClearHistory}
+          />
+        </div>
       )}
 
+      {/* Canales View */}
       {rightActiveTab === 'channels' && (
         <ChannelsPanel
           subscriptions={subscriptions}
@@ -284,8 +246,6 @@ export const LibraryWorkspace: React.FC<LibraryWorkspaceProps> = ({
           isSubscribingChannel={isSubscribingChannel}
           isRefreshingFeed={isRefreshingFeed}
           selectedVideoKey={selectedVideoKey}
-          isMobileLandscape={isMobileLandscape}
-          rightBtnScale={rightBtnScale}
           rActionBtnClass={rActionBtnClass}
           rIconBtnClass={rIconBtnClass}
           rRowArtworkClass={rRowArtworkClass}
@@ -302,53 +262,6 @@ export const LibraryWorkspace: React.FC<LibraryWorkspaceProps> = ({
           }
           onOpenAddToPlaylist={onOpenAddToPlaylist}
           onDeleteChannelEpisode={onDeleteChannelEpisode}
-        />
-      )}
-
-      {rightActiveTab === 'playlists' && (
-        <PlaylistsPanel
-          playlists={playlists}
-          activePlaylist={activePlaylist}
-          currentTrack={currentTrack}
-          selectedVideoKey={selectedVideoKey}
-          isMobileLandscape={isMobileLandscape}
-          rightBtnScale={rightBtnScale}
-          rActionBtnClass={rActionBtnClass}
-          rIconBtnClass={rIconBtnClass}
-          rRowArtworkClass={rRowArtworkClass}
-          tabTransitionClass={tabTransitionClass}
-          onSelectPlaylist={onSelectPlaylist}
-          onCreatePlaylist={onCreatePlaylist}
-          onAddTrackToPlaylist={onAddTrackToPlaylist}
-          onPlayEntirePlaylist={onPlayEntirePlaylist}
-          onDeletePlaylist={onDeletePlaylist}
-          onReorderPlaylistTrack={onReorderPlaylistTrack}
-          onRemoveTrackFromPlaylist={onRemoveTrackFromPlaylist}
-          onEnqueueTrack={(track) => onEnqueueSingleTrack(track)}
-          onSelectVideoKey={setSelectedVideoKey}
-        />
-      )}
-
-      {rightActiveTab === 'history' && (
-        <HistoryPanel
-          history={history}
-          savedPositions={savedPositions}
-          dailyListeningSeconds={dailyListeningSeconds}
-          selectedVideoKey={selectedVideoKey}
-          isMobileLandscape={isMobileLandscape}
-          rightBtnScale={rightBtnScale}
-          rIconBtnClass={rIconBtnClass}
-          rRowArtworkClass={rRowArtworkClass}
-          tabTransitionClass={tabTransitionClass}
-          onSelectVideoKey={setSelectedVideoKey}
-          onPlayHistoryTrack={(track, resumeSec) => {
-            onPlaySpecificTrack(track, resumeSec);
-            if (!isSplitLayout) onSelectTab('player');
-          }}
-          onReorderHistoryByIds={onReorderHistoryByIds}
-          onEnqueueTrack={(track) => onEnqueueSingleTrack(track)}
-          onOpenAddToPlaylist={onOpenAddToPlaylist}
-          onDeleteHistoryItem={onDeleteHistoryItem}
         />
       )}
     </section>

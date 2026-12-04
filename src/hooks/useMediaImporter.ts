@@ -29,13 +29,13 @@ export function useMediaImporter({
     async (mode: 'play' | 'queue' = 'play', explicitUrl?: string) => {
       const raw = (explicitUrl ?? urlInput).trim();
       if (!raw) {
-        notify('Pega un enlace de YouTube válido primero', 'error');
+        notify('Introduce o pega un enlace de YouTube válido', 'error');
         return;
       }
 
       const extractedId = extractYouTubeIdClient(raw);
       if (!extractedId) {
-        notify('Formato no reconocido. Usa un enlace de youtube.com o youtu.be', 'error');
+        notify('Enlace no reconocido. Usa una dirección de youtube.com o youtu.be', 'error');
         return;
       }
 
@@ -49,12 +49,12 @@ export function useMediaImporter({
           prependTracksAndSelect([resolvedTrack]);
           setActiveTab('player');
           startPlaybackForTrack(resolvedTrack, true, 0);
-          notify(`Reproduciendo audio: ${resolvedTrack.title}`);
+          notify(`Reproduciendo: ${resolvedTrack.title}`);
         } else {
-          enqueueSingleTrack(resolvedTrack, 'La pista ya está en la cola de reproducción');
+          enqueueSingleTrack(resolvedTrack, 'La pista ya está en la cola');
         }
       } catch (err) {
-        notify(err instanceof Error ? err.message : 'Error al extraer el audio', 'error');
+        notify(err instanceof Error ? err.message : 'Error al cargar el audio', 'error');
       } finally {
         setIsResolving(false);
       }
@@ -69,11 +69,33 @@ export function useMediaImporter({
     ]
   );
 
+  const handlePasteAndLoadClipboard = useCallback(async () => {
+    if (typeof navigator === 'undefined' || !navigator.clipboard?.readText) {
+      notify('El navegador no permite leer el portapapeles directamente', 'error');
+      return;
+    }
+    try {
+      const text = (await navigator.clipboard.readText()).trim();
+      if (!text) {
+        notify('El portapapeles está vacío', 'error');
+        return;
+      }
+      setUrlInput(text);
+      if (extractYouTubeIdClient(text)) {
+        await handleAddUrl('play', text);
+      } else {
+        notify('El texto del portapapeles no es un enlace de YouTube válido', 'error');
+      }
+    } catch {
+      notify('Pega el enlace manualmente en el campo de texto', 'error');
+    }
+  }, [handleAddUrl, notify]);
+
   const handleImportVgmFiles = useCallback(
     async (fileList: FileList | File[], mode: 'play' | 'queue' = 'play') => {
       const files = Array.from(fileList).filter((f) => /\.(vgm|vgz)$/i.test(f.name));
       if (files.length === 0) {
-        notify('Selecciona archivos válidos con extensión .vgm o .vgz', 'error');
+        notify('Selecciona un archivo con extensión .vgm o .vgz', 'error');
         return;
       }
 
@@ -90,31 +112,31 @@ export function useMediaImporter({
         const firstTrack = parsedTracks[0];
         if (mode === 'play') {
           prependTracksAndSelect(parsedTracks);
+          setActiveTab('player');
           startPlaybackForTrack(firstTrack, true, 0);
-          const chipSummary = firstTrack.vgmMetadata?.chips.join(' + ') || 'VGM';
           notify(
             parsedTracks.length === 1
-              ? `VGM cargado: ${firstTrack.title} (${chipSummary})`
-              : `${parsedTracks.length} pistas VGM/VGZ cargadas (reproduciendo ${firstTrack.title})`
+              ? `Reproduciendo: ${firstTrack.title}`
+              : `${parsedTracks.length} pistas cargadas`
           );
         } else {
           appendTracks(parsedTracks, true);
           notify(
             parsedTracks.length === 1
-              ? `Añadido a la cola VGM: ${firstTrack.title}`
-              : `${parsedTracks.length} archivos VGM/VGZ añadidos a la cola`
+              ? `Añadido a la cola: ${firstTrack.title}`
+              : `${parsedTracks.length} archivos añadidos a la cola`
           );
         }
       } catch (err) {
         notify(
-          err instanceof Error ? err.message : 'Error al procesar el archivo VGM/VGZ',
+          err instanceof Error ? err.message : 'Error al abrir el archivo .vgm',
           'error'
         );
       } finally {
         setIsParsingVgm(false);
       }
     },
-    [prependTracksAndSelect, startPlaybackForTrack, appendTracks, notify]
+    [prependTracksAndSelect, setActiveTab, startPlaybackForTrack, appendTracks, notify]
   );
 
   return {
@@ -125,6 +147,7 @@ export function useMediaImporter({
     isResolving,
     isParsingVgm,
     handleAddUrl,
+    handlePasteAndLoadClipboard,
     handleImportVgmFiles,
   };
 }

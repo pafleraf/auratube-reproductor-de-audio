@@ -57,6 +57,6 @@ export interface HistoryItem {
   lastPosition: number;
 }
 
-export type ActiveTab = 'player' | 'queue' | 'channels' | 'playlists' | 'history';
+export type ActiveTab = 'player' | 'library' | 'channels';
 
 export type RepeatMode = 'off' | 'all' | 'one';

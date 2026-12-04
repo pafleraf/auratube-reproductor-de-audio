@@ -3,9 +3,8 @@
 
 @layer base {
   :root {
-    --font-display: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
     --font-sans: 'DM Sans', system-ui, -apple-system, sans-serif;
-    --font-mono: 'JetBrains Mono', monospace;
+    --font-display: 'DM Sans', system-ui, -apple-system, sans-serif;
   }
 
   html, body, #root {
@@ -13,11 +12,11 @@
     width: 100%;
     overflow: hidden;
     font-family: var(--font-sans);
-    background-color: #F1F5F9;
+    background-color: #F8FAFC;
     color: #0F172A;
     letter-spacing: 0.01em;
     -webkit-tap-highlight-color: transparent;
-    transition: background-color 300ms ease, color 300ms ease;
+    transition: background-color 200ms ease, color 200ms ease;
   }
 
   html.dark,
@@ -33,7 +32,7 @@
   }
 
   .font-mono-tabular {
-    font-family: var(--font-mono);
+    font-family: var(--font-sans);
     font-variant-numeric: tabular-nums;
   }
 }
@@ -74,246 +73,19 @@ input[type="range"].audio-scrubber::-webkit-slider-thumb {
   width: 16px;
   border-radius: 50%;
   background: #F59E0B;
-  box-shadow: 0 0 10px rgba(245, 158, 11, 0.5);
   margin-top: -5px;
   transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 input[type="range"].audio-scrubber:active::-webkit-slider-thumb {
-  transform: scale(1.25);
+  transform: scale(1.2);
 }
 
-/* Official Google Sign-In Material Button */
-.gsi-material-button {
-  -moz-user-select: none;
-  -webkit-user-select: none;
-  -ms-user-select: none;
-  -webkit-appearance: none;
-  background-color: #FFFFFF;
-  background-image: none;
-  border: 1px solid #CBD5E1;
-  -webkit-border-radius: 12px;
-  border-radius: 12px;
-  -webkit-box-sizing: border-box;
-  box-sizing: border-box;
-  color: #1E293B;
-  cursor: pointer;
-  font-family: 'Roboto', arial, sans-serif;
-  font-size: 13px;
-  height: 40px;
-  letter-spacing: 0.25px;
-  outline: none;
-  overflow: hidden;
-  padding: 0 12px;
-  position: relative;
-  text-align: center;
-  -webkit-transition: background-color .218s, border-color .218s, box-shadow .218s;
-  transition: background-color .218s, border-color .218s, box-shadow .218s;
-  vertical-align: middle;
-  white-space: nowrap;
-  width: auto;
-  max-width: 400px;
-  min-width: min-content;
-}
-
-html.dark .gsi-material-button {
-  background-color: #131314;
-  border-color: #8e918f;
-  color: #e3e3e3;
-}
-
-.gsi-material-button .gsi-material-button-icon {
-  height: 18px;
-  margin-right: 10px;
-  min-width: 18px;
-  width: 18px;
-}
-
-.gsi-material-button .gsi-material-button-content-wrapper {
-  -webkit-align-items: center;
-  align-items: center;
-  display: flex;
-  -webkit-flex-direction: row;
-  flex-direction: row;
-  -webkit-flex-wrap: nowrap;
-  flex-wrap: nowrap;
-  height: 100%;
-  justify-content: space-between;
-  position: relative;
-  width: 100%;
-}
-
-.gsi-material-button .gsi-material-button-contents {
-  -webkit-flex-grow: 1;
-  flex-grow: 1;
-  font-family: 'Roboto', arial, sans-serif;
-  font-weight: 500;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  vertical-align: top;
-}
-
-.gsi-material-button .gsi-material-button-state {
-  -webkit-transition: opacity .218s;
-  transition: opacity .218s;
-  bottom: 0;
-  left: 0;
-  opacity: 0;
-  position: absolute;
-  right: 0;
-  top: 0;
-}
-
-.gsi-material-button:disabled {
-  cursor: default;
-  background-color: #13131461;
-  border-color: #8e918f1f;
-}
-
-.gsi-material-button:disabled .gsi-material-button-state {
-  background-color: #e3e3e31f;
-}
-
-.gsi-material-button:disabled .gsi-material-button-contents {
-  opacity: 38%;
-}
-
-.gsi-material-button:disabled .gsi-material-button-icon {
-  opacity: 38%;
-}
-
-.gsi-material-button:not(:disabled):active .gsi-material-button-state, 
-.gsi-material-button:not(:disabled):focus .gsi-material-button-state {
-  background-color: white;
-  opacity: 12%;
-}
-
-.gsi-material-button:not(:disabled):hover {
-  -webkit-box-shadow: 0 1px 2px 0 rgba(60, 64, 67, .30), 0 1px 3px 1px rgba(60, 64, 67, .15);
-  box-shadow: 0 1px 2px 0 rgba(60, 64, 67, .30), 0 1px 3px 1px rgba(60, 64, 67, .15);
-}
-
-.gsi-material-button:not(:disabled):hover .gsi-material-button-state {
-  background-color: white;
-  opacity: 8%;
-}
-
-/* Responsive Orientation-Aware Modal Structure (Decoupled from safe-area-inset & dvh quirks) */
-.pwa-modal-backdrop {
-  position: fixed;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  z-index: 9999;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 1rem;
-  box-sizing: border-box;
-  overscroll-behavior: contain;
-}
-
-.pwa-modal-card {
-  position: relative;
-  width: 100%;
-  max-width: 26rem;
-  max-height: 86vh;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  box-sizing: border-box;
-  margin: auto;
-}
-
-.pwa-modal-header {
-  position: sticky;
-  top: 0;
-  z-index: 10;
-  flex: 0 0 auto;
-  padding: 0.75rem 1rem;
-}
-
-.pwa-modal-body {
-  flex: 1 1 auto;
-  min-height: 0;
-  max-height: calc(86vh - 6.5rem);
-  padding: 0.875rem 1rem;
-  overflow-y: auto;
-  overflow-x: hidden;
-  overscroll-behavior: contain;
-  -webkit-overflow-scrolling: touch;
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-
-.pwa-modal-body > * {
-  flex-shrink: 0;
-}
-
-.pwa-modal-steps-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0.625rem;
-}
-
-.pwa-modal-footer {
-  position: sticky;
-  bottom: 0;
-  z-index: 10;
-  flex: 0 0 auto;
-  padding: 0.75rem 1rem;
-}
-
-@media (min-width: 640px) {
-  .pwa-modal-backdrop {
-    padding: 1.25rem 1.75rem;
-  }
-  .pwa-modal-card {
-    max-width: 34rem;
-    max-height: 84vh;
-  }
-  .pwa-modal-body {
-    max-height: calc(84vh - 6.5rem);
-  }
-  .pwa-modal-steps-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (orientation: landscape) and (max-height: 600px) {
-  .pwa-modal-backdrop {
-    padding: 0.5rem 1.5rem;
-  }
-  .pwa-modal-card {
-    max-width: 35rem;
-    max-height: 90vh;
-  }
-  .pwa-modal-header {
-    padding: 0.45rem 0.875rem;
-  }
-  .pwa-modal-body {
-    max-height: calc(90vh - 5.25rem);
-    padding: 0.5rem 0.875rem;
-    gap: 0.5rem;
-  }
-  .pwa-modal-steps-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.5rem;
-  }
-  .pwa-modal-footer {
-    padding: 0.45rem 0.875rem;
-  }
-}
-
-/* Directional 220ms Slide + Fade Tab Transitions (Audio, Cola, Canales, Listas, Historial) */
-@keyframes tabSlideFadeForward {
+/* Subtle 180ms Tab Fade Transitions */
+@keyframes tabFadeIn {
   0% {
     opacity: 0;
-    transform: translate3d(18px, 0, 0);
+    transform: translate3d(0, 4px, 0);
   }
   100% {
     opacity: 1;
@@ -321,109 +93,16 @@ html.dark .gsi-material-button {
   }
 }
 
-@keyframes tabSlideFadeBackward {
-  0% {
-    opacity: 0;
-    transform: translate3d(-18px, 0, 0);
-  }
-  100% {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-  }
-}
-
-.tab-transition-forward {
-  animation: tabSlideFadeForward 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
-  will-change: transform, opacity;
-}
-
+.tab-transition-forward,
 .tab-transition-backward {
-  animation: tabSlideFadeBackward 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
-  will-change: transform, opacity;
-}
-
-/* Smooth Slide-In Entrance Animation for Queue Items & Newly Added Tracks */
-@keyframes queueItemSlideIn {
-  0% {
-    opacity: 0;
-    transform: translate3d(-14px, 6px, 0);
-  }
-  100% {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-  }
-}
-
-@keyframes queueNewTrackSlideIn {
-  0% {
-    opacity: 0;
-    transform: translate3d(-24px, 4px, 0) scale(0.98);
-    background-color: rgba(245, 158, 11, 0.22);
-    box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.5);
-  }
-  60% {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
-    background-color: rgba(245, 158, 11, 0.14);
-    box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.35);
-  }
-  100% {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-}
-
-.queue-item-slide-in {
-  animation: queueItemSlideIn 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
-  will-change: transform, opacity;
-}
-
-.queue-item-newly-added {
-  animation: queueNewTrackSlideIn 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
-  will-change: transform, opacity;
-}
-
-/* Bottom Navigation Sliding Amber Capsule & Active Icon Lift Animation */
-.nav-sliding-carrier {
-  transition: transform 270ms cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: transform;
-}
-
-@keyframes navIconActivatePop {
-  0% {
-    transform: translate3d(0, 2px, 0) scale(0.92);
-  }
-  55% {
-    transform: translate3d(0, -3.5px, 0) scale(1.16);
-  }
-  100% {
-    transform: translate3d(0, -2px, 0) scale(1.1);
-  }
-}
-
-.nav-icon-active {
-  animation: navIconActivatePop 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  filter: drop-shadow(0 2px 6px rgba(245, 158, 11, 0.35));
-  will-change: transform;
-}
-
-.nav-icon-inactive {
-  transform: translate3d(0, 0, 0) scale(0.96);
-  transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1), opacity 220ms ease;
+  animation: tabFadeIn 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .tab-transition-forward,
-  .tab-transition-backward,
-  .queue-item-slide-in,
-  .queue-item-newly-added,
-  .nav-sliding-carrier,
-  .nav-icon-active,
-  .nav-icon-inactive {
+  .tab-transition-backward {
     animation-duration: 1ms !important;
     transition-duration: 1ms !important;
     transform: none !important;
   }
 }
-
-

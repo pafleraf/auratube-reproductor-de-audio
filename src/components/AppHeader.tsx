@@ -2,20 +2,17 @@ import React, { useRef } from 'react';
 import {
   AlertCircle,
   Check,
-  Cpu,
+  ClipboardPaste,
   Disc3,
   Loader2,
   Plus,
   Settings,
-  Upload,
   WifiOff,
 } from 'lucide-react';
 
 interface AppHeaderProps {
   isMobileLandscape: boolean;
-  isPlaying: boolean;
   isOnline: boolean;
-  isNightDimActive: boolean;
   urlInput: string;
   showUrlPopover: boolean;
   isResolving: boolean;
@@ -27,15 +24,13 @@ interface AppHeaderProps {
   onCloseUrlPopover: () => void;
   onChangeUrlInput: (value: string) => void;
   onSubmitUrl: () => void;
+  onPasteFromClipboard: () => void;
   onImportVgmFiles: (files: FileList, mode: 'play' | 'queue') => void;
-  onOpenQueueForVgmDrop: () => void;
 }
 
 export const AppHeader: React.FC<AppHeaderProps> = ({
   isMobileLandscape,
-  isPlaying,
   isOnline,
-  isNightDimActive,
   urlInput,
   showUrlPopover,
   isResolving,
@@ -47,8 +42,8 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
   onCloseUrlPopover,
   onChangeUrlInput,
   onSubmitUrl,
+  onPasteFromClipboard,
   onImportVgmFiles,
-  onOpenQueueForVgmDrop,
 }) => {
   const vgmFileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -56,38 +51,29 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
     <>
       <header
         className={`${
-          isMobileLandscape ? 'h-11 px-2.5 gap-2' : 'h-14 px-3 sm:px-6 gap-2 sm:gap-4'
-        } border-b border-slate-200 dark:border-white/[0.07] bg-white/95 dark:bg-[#090A0F]/95 backdrop-blur-md flex items-center justify-between shrink-0 z-30 relative transition-colors duration-300`}
+          isMobileLandscape ? 'h-12 px-3 gap-2' : 'h-14 px-4 sm:px-6 gap-3'
+        } border-b border-slate-200 dark:border-white/[0.07] bg-white/95 dark:bg-[#090A0F]/95 backdrop-blur-md flex items-center justify-between shrink-0 z-30 relative transition-colors duration-200`}
       >
-        {/* Zone 1: Brand Wordmark & Offline Connectivity Indicator */}
-        <div className="flex items-center gap-2 shrink-0">
+        {/* Zone 1: Brand Wordmark & Offline Connectivity Indicator (no spinning or pulsing) */}
+        <div className="flex items-center gap-2.5 shrink-0">
           <a
             href="#player"
             onClick={(e) => {
               e.preventDefault();
               onSelectBrand();
             }}
-            className={`${
-              isMobileLandscape ? 'text-sm' : 'text-base sm:text-lg'
-            } font-bold font-display tracking-tight text-slate-900 dark:text-white whitespace-nowrap shrink-0 flex items-center gap-1.5`}
+            className="text-base sm:text-lg font-bold tracking-tight text-slate-900 dark:text-white whitespace-nowrap shrink-0 flex items-center gap-2"
           >
-            <Disc3
-              className={`${isMobileLandscape ? 'w-4 h-4' : 'w-5 h-5'} text-amber-500 ${
-                isPlaying ? 'animate-spin' : ''
-              }`}
-              style={{ animationDuration: '6s' }}
-            />
+            <Disc3 className="w-5 h-5 text-slate-700 dark:text-slate-300" />
             <span>AuraTube</span>
           </a>
 
           {!isOnline && (
             <div
               role="status"
-              aria-live="assertive"
-              title="Sin conexión a Internet: la reproducción de audio en segundo plano requiere conectividad para cargar nuevas pistas"
-              className={`${
-                isMobileLandscape ? 'h-6 px-2 text-[10px]' : 'h-7 px-2.5 text-[11px]'
-              } rounded-lg bg-red-500/15 dark:bg-red-500/20 border border-red-500/40 text-red-700 dark:text-red-300 font-semibold flex items-center gap-1.5 whitespace-nowrap animate-pulse`}
+              aria-live="polite"
+              title="Sin conexión a Internet"
+              className="h-7 px-2.5 text-xs rounded-lg bg-red-500/15 border border-red-500/35 text-red-700 dark:text-red-300 font-medium flex items-center gap-1.5 whitespace-nowrap"
             >
               <WifiOff className="w-3.5 h-3.5 text-red-600 dark:text-red-400 shrink-0" />
               <span>Sin conexión</span>
@@ -95,36 +81,28 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
           )}
         </div>
 
-        {/* Zone 2: Top-Right Settings Gear Button + Circular (+) Loader Button */}
+        {/* Zone 2: Top-Right Settings Gear Button + Add Content (+) Button (44px touch targets) */}
         <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={onOpenSettings}
-            className={`${
-              isMobileLandscape ? 'w-8 h-8' : 'w-9 h-9 sm:w-10 sm:h-10'
-            } rounded-full border transition-all flex items-center justify-center shrink-0 cursor-pointer ${
-              isNightDimActive
-                ? 'bg-amber-500/15 border-amber-500/40 text-amber-600 dark:text-amber-300 hover:bg-amber-500/25'
-                : 'bg-slate-100 dark:bg-[#12151E] border-slate-200/90 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:border-amber-500/40'
-            }`}
-            title="Ajustes (Tema, Visualización y Google Drive)"
+            className="min-h-[44px] min-w-[44px] rounded-xl bg-slate-100 dark:bg-[#12151E] hover:bg-slate-200/80 dark:hover:bg-white/10 border border-slate-200/90 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors flex items-center justify-center shrink-0 cursor-pointer"
+            title="Ajustes (Tema, igualar volumen y copia de seguridad)"
             aria-label="Abrir ajustes"
           >
-            <Settings className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
+            <Settings className="w-4.5 h-4.5" />
           </button>
 
           <button
             type="button"
             onClick={onToggleUrlPopover}
-            className={`${
-              isMobileLandscape ? 'w-8 h-8' : 'w-9 h-9 sm:w-10 sm:h-10'
-            } rounded-full bg-amber-500 hover:bg-amber-400 active:scale-95 text-slate-950 font-bold shadow-md shadow-amber-500/20 flex items-center justify-center transition-all shrink-0 cursor-pointer`}
-            title="Pega enlace YouTube"
-            aria-label="Pega enlace YouTube"
+            className="min-h-[44px] min-w-[44px] rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-950 hover:opacity-90 active:scale-95 font-semibold flex items-center justify-center transition-all shrink-0 cursor-pointer"
+            title="Añadir pista o enlace"
+            aria-label="Añadir pista o enlace"
             aria-expanded={showUrlPopover}
           >
             <Plus
-              className={`w-5 h-5 stroke-[2.5] transition-transform duration-200 ${
+              className={`w-5 h-5 stroke-[2.25] transition-transform duration-200 ${
                 showUrlPopover ? 'rotate-45' : ''
               }`}
             />
@@ -149,11 +127,11 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
         }}
       />
 
-      {/* Floating YouTube URL & Local VGM/VGZ Loader Popover */}
+      {/* Simplified Add Content Popover */}
       {showUrlPopover && (
         <>
           <div
-            className="fixed inset-0 z-40 bg-slate-900/20 dark:bg-black/25"
+            className="fixed inset-0 z-40 bg-slate-900/20 dark:bg-black/35"
             onClick={() => {
               if (!isResolving && !isParsingVgm) onCloseUrlPopover();
             }}
@@ -161,85 +139,71 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
           />
           <div
             role="dialog"
-            aria-label="Añadir enlace de YouTube o archivo local VGM/VGZ"
-            className={`fixed ${
-              isMobileLandscape ? 'top-12 right-2.5' : 'top-15 right-3 sm:right-6'
-            } z-50 w-[min(92vw,375px)] rounded-2xl bg-white dark:bg-[#12151E] border border-slate-200 dark:border-white/15 shadow-2xl p-3.5 backdrop-blur-xl space-y-3`}
+            aria-label="Añadir contenido"
+            className="fixed top-15 right-3 sm:right-6 z-50 w-[min(92vw,380px)] rounded-2xl bg-white dark:bg-[#12151E] border border-slate-200 dark:border-white/15 shadow-2xl p-4 space-y-3"
           >
             <form
               onSubmit={(e) => {
                 e.preventDefault();
                 onSubmitUrl();
               }}
-              className="flex flex-col gap-2"
+              className="flex items-center gap-2"
             >
-              <label
-                htmlFor="youtube-url-popover-input"
-                className="text-xs font-semibold text-slate-800 dark:text-slate-200 tracking-wide"
-              >
-                Pega enlace YouTube
-              </label>
-              <div className="flex items-center gap-2">
-                <input
-                  id="youtube-url-popover-input"
-                  type="url"
-                  autoFocus
-                  value={urlInput}
-                  onChange={(e) => onChangeUrlInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Escape' && !isResolving && !isParsingVgm) {
-                      onCloseUrlPopover();
-                    }
-                  }}
-                  placeholder="Pega enlace YouTube"
-                  className="flex-1 min-w-0 min-h-[40px] px-3 rounded-xl bg-slate-50 dark:bg-[#090A0F] border border-slate-200 dark:border-white/10 text-xs sm:text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-amber-500 transition-colors"
-                  disabled={isResolving || isParsingVgm}
-                />
+              <input
+                id="youtube-url-popover-input"
+                type="text"
+                autoFocus
+                value={urlInput}
+                onChange={(e) => onChangeUrlInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape' && !isResolving && !isParsingVgm) {
+                    onCloseUrlPopover();
+                  }
+                }}
+                placeholder="https://youtube.com/watch?v=..."
+                aria-label="Enlace de YouTube"
+                className="flex-1 min-w-0 min-h-[44px] px-3 rounded-xl bg-slate-50 dark:bg-[#090A0F] border border-slate-200 dark:border-white/10 text-xs sm:text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-slate-400 dark:focus:border-white/30 transition-colors"
+                disabled={isResolving || isParsingVgm}
+              />
+
+              {urlInput.trim() ? (
                 <button
                   type="submit"
                   disabled={isResolving || isParsingVgm}
-                  className="min-h-[40px] px-4 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-[0.98] disabled:opacity-50 text-slate-950 font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-all cursor-pointer"
+                  className="min-h-[44px] px-4 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-[0.98] disabled:opacity-50 text-slate-950 font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-all cursor-pointer"
                 >
                   {isResolving && <Loader2 className="w-4 h-4 animate-spin" />}
                   <span>Cargar</span>
                 </button>
-              </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={onPasteFromClipboard}
+                  disabled={isResolving || isParsingVgm}
+                  className="min-h-[44px] px-3.5 rounded-xl bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/15 disabled:opacity-50 text-slate-800 dark:text-slate-100 font-medium text-xs sm:text-sm flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+                  title="Pegar enlace del portapapeles y reproducir"
+                >
+                  {isResolving ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <ClipboardPaste className="w-4 h-4" />
+                  )}
+                  <span>Pegar</span>
+                </button>
+              )}
             </form>
 
-            {/* Local VGM / VGZ File Uploader inside (+) Popover */}
-            <div className="pt-2.5 border-t border-slate-200 dark:border-white/10 flex flex-col gap-2">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-                  <Cpu className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-                  <span>Archivos locales VGM / VGZ</span>
-                </span>
-                <span className="text-[10px] font-mono-tabular text-slate-500 dark:text-slate-400">
-                  GD3 · PSG/FM 44.1 kHz
-                </span>
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  disabled={isParsingVgm || isResolving}
-                  onClick={() => vgmFileInputRef.current?.click()}
-                  className="min-h-[38px] px-3 rounded-xl bg-slate-100 dark:bg-[#090A0F] hover:bg-amber-500/15 dark:hover:bg-amber-500/15 border border-slate-200 dark:border-white/10 hover:border-amber-500/40 text-xs font-semibold text-slate-800 dark:text-slate-100 flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                >
-                  {isParsingVgm ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin text-amber-500" />
-                  ) : (
-                    <Upload className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-                  )}
-                  <span>Abrir .VGM / .VGZ</span>
-                </button>
-                <button
-                  type="button"
-                  disabled={isParsingVgm || isResolving}
-                  onClick={onOpenQueueForVgmDrop}
-                  className="min-h-[38px] px-2.5 rounded-xl bg-slate-50 dark:bg-white/[0.04] hover:bg-slate-100 dark:hover:bg-white/[0.08] border border-dashed border-slate-300 dark:border-white/15 text-[11px] font-medium text-slate-600 dark:text-slate-300 flex items-center justify-center gap-1 transition-colors cursor-pointer"
-                >
-                  <span>Arrastrar a Cola</span>
-                </button>
-              </div>
+            {/* Discreet Secondary Action: Open .vgm File */}
+            <div className="pt-2 border-t border-slate-100 dark:border-white/[0.07] flex items-center justify-between">
+              <button
+                type="button"
+                disabled={isParsingVgm || isResolving}
+                onClick={() => vgmFileInputRef.current?.click()}
+                className="min-h-[44px] px-2 -mx-2 rounded-lg text-xs sm:text-[13px] font-medium text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                {isParsingVgm && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                <span>Abrir archivo .vgm</span>
+              </button>
             </div>
           </div>
         </>
@@ -247,22 +211,18 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
 
       {/* Non-intrusive Feedback Banner */}
       {feedbackMsg && (
-        <div
-          className={`fixed ${
-            isMobileLandscape ? 'top-12' : 'top-16'
-          } left-1/2 -translate-x-1/2 z-50 max-w-md w-[92%] pointer-events-none`}
-        >
+        <div className="fixed top-16 left-1/2 -translate-x-1/2 z-50 max-w-md w-[92%] pointer-events-none">
           <div
-            className={`px-4 py-2 rounded-xl border shadow-xl backdrop-blur-md text-xs font-medium flex items-center gap-2 ${
+            className={`px-4 py-2.5 rounded-xl border shadow-lg backdrop-blur-md text-xs sm:text-[13px] font-medium flex items-center gap-2 ${
               feedbackMsg.type === 'error'
                 ? 'bg-red-50 dark:bg-red-950/90 border-red-300 dark:border-red-500/40 text-red-800 dark:text-red-200'
-                : 'bg-white/95 dark:bg-[#12151E]/95 border-amber-500/50 dark:border-amber-500/40 text-slate-900 dark:text-slate-100'
+                : 'bg-white/95 dark:bg-[#12151E]/95 border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100'
             }`}
           >
             {feedbackMsg.type === 'error' ? (
               <AlertCircle className="w-4 h-4 text-red-500 dark:text-red-400 shrink-0" />
             ) : (
-              <Check className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+              <Check className="w-4 h-4 text-amber-500 shrink-0" />
             )}
             <span className="truncate">{feedbackMsg.text}</span>
           </div>

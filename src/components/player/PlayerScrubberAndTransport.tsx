@@ -37,10 +37,13 @@ export const PlayerScrubberAndTransport: React.FC<PlayerScrubberAndTransportProp
   onSeekBySeconds,
   onSeekToAbsolute,
 }) => {
+  // Show ±10s buttons only on long tracks / podcasts (> 20 minutes)
+  const isLongTrack = effectiveDuration > 1200;
+
   return (
     <>
-      {/* Scrubber & Time Telemetry */}
-      <div className="relative z-10 w-full space-y-1 shrink-0">
+      {/* Scrubber & Tabular Time Labels */}
+      <div className="relative z-10 w-full space-y-1.5 shrink-0">
         <div className="relative flex items-center">
           <div
             className="absolute left-0 h-1.5 bg-amber-500 rounded-l-full pointer-events-none"
@@ -53,97 +56,90 @@ export const PlayerScrubberAndTransport: React.FC<PlayerScrubberAndTransportProp
             step={1}
             value={Math.min(currentTime, effectiveDuration)}
             onChange={(e) => onSeekToAbsolute(parseFloat(e.target.value))}
-            className={`w-full ${
-              isMobileLandscape ? 'h-5' : 'h-6'
-            } audio-scrubber bg-slate-200 dark:bg-white/10 rounded-full`}
+            className="w-full h-6 audio-scrubber bg-slate-200 dark:bg-white/10 rounded-full"
             aria-label="Posición de reproducción"
           />
         </div>
-        <div className="flex items-center justify-between text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 font-mono-tabular">
+        <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 font-mono-tabular">
           <span>{formatDuration(currentTime)}</span>
-          <span>
-            {isBuffering
-              ? 'Cargando...'
-              : `-${formatDuration(Math.max(0, effectiveDuration - currentTime))}`}
-          </span>
+          {isBuffering && <span>Cargando...</span>}
           <span>{formatDuration(effectiveDuration)}</span>
         </div>
       </div>
 
-      {/* Primary Transport Controls */}
+      {/* Primary Transport Controls: Prev, Large Play/Pause, Next (plus ±10s only if > 20 min) */}
       <div
         className={`relative z-10 ${
           isMobileLandscape ? 'mt-1' : 'mt-2 sm:mt-3'
-        } flex items-center justify-between gap-1 shrink-0`}
+        } flex items-center justify-center gap-4 sm:gap-6 shrink-0`}
       >
-        <button
-          onClick={() => onSeekBySeconds(-10)}
-          className={`${
-            isMobileLandscape ? 'min-h-[36px] min-w-[36px]' : 'min-h-[44px] min-w-[44px]'
-          } rounded-xl text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5 flex flex-col items-center justify-center transition-colors cursor-pointer`}
-          title="Retroceder 10 segundos"
-          aria-label="Retroceder 10 segundos"
-        >
-          <RotateCcw className={isMobileLandscape ? 'w-4 h-4' : 'w-5 h-5'} />
-          <span className="text-[9px] font-mono-tabular text-slate-500 dark:text-slate-400">
-            -10s
-          </span>
-        </button>
+        {isLongTrack && (
+          <button
+            type="button"
+            onClick={() => onSeekBySeconds(-10)}
+            className="min-h-[44px] min-w-[44px] rounded-xl text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5 flex flex-col items-center justify-center transition-colors cursor-pointer"
+            title="Retroceder 10 segundos"
+            aria-label="Retroceder 10 segundos"
+          >
+            <RotateCcw className="w-5 h-5" />
+            <span className="text-[11px] font-mono-tabular text-slate-500 dark:text-slate-400">
+              -10s
+            </span>
+          </button>
+        )}
 
         <button
+          type="button"
           onClick={onPrevTrack}
-          className={`${
-            isMobileLandscape ? 'min-h-[38px] min-w-[38px]' : 'min-h-[48px] min-w-[48px]'
-          } rounded-xl text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5 flex items-center justify-center transition-colors cursor-pointer`}
+          className="min-h-[48px] min-w-[48px] rounded-xl text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5 flex items-center justify-center transition-colors cursor-pointer"
           title="Pista anterior"
           aria-label="Pista anterior"
         >
-          <SkipBack className={isMobileLandscape ? 'w-5 h-5' : 'w-6 h-6'} />
+          <SkipBack className="w-6 h-6" />
         </button>
 
         <button
+          type="button"
           onClick={onTogglePlayPause}
           className={`${
-            isMobileLandscape ? 'h-11 w-11 rounded-xl' : 'h-14 w-14 sm:h-16 sm:w-16 rounded-2xl'
-          } bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-lg shadow-amber-500/20 flex items-center justify-center active:scale-95 transition-all cursor-pointer`}
-          title={isPlaying ? 'Pausar' : 'Reproducir en segundo plano'}
+            isMobileLandscape ? 'h-14 w-14' : 'h-16 w-16'
+          } rounded-full bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-md flex items-center justify-center active:scale-95 transition-all cursor-pointer`}
+          title={isPlaying ? 'Pausar' : 'Reproducir'}
           aria-label={isPlaying ? 'Pausar' : 'Reproducir'}
         >
           {isBuffering ? (
-            <Loader2 className={`${isMobileLandscape ? 'w-5 h-5' : 'w-7 h-7'} animate-spin`} />
+            <Loader2 className="w-7 h-7 animate-spin" />
           ) : isPlaying ? (
-            <Pause className={`${isMobileLandscape ? 'w-5 h-5' : 'w-7 h-7'} fill-current`} />
+            <Pause className="w-7 h-7 fill-current" />
           ) : (
-            <Play
-              className={`${isMobileLandscape ? 'w-5 h-5' : 'w-7 h-7'} fill-current ml-0.5`}
-            />
+            <Play className="w-7 h-7 fill-current ml-0.5" />
           )}
         </button>
 
         <button
+          type="button"
           onClick={onNextTrack}
-          className={`${
-            isMobileLandscape ? 'min-h-[38px] min-w-[38px]' : 'min-h-[48px] min-w-[48px]'
-          } rounded-xl text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5 flex items-center justify-center transition-colors cursor-pointer`}
+          className="min-h-[48px] min-w-[48px] rounded-xl text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5 flex items-center justify-center transition-colors cursor-pointer"
           title="Siguiente pista"
           aria-label="Siguiente pista"
         >
-          <SkipForward className={isMobileLandscape ? 'w-5 h-5' : 'w-6 h-6'} />
+          <SkipForward className="w-6 h-6" />
         </button>
 
-        <button
-          onClick={() => onSeekBySeconds(10)}
-          className={`${
-            isMobileLandscape ? 'min-h-[36px] min-w-[36px]' : 'min-h-[44px] min-w-[44px]'
-          } rounded-xl text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5 flex flex-col items-center justify-center transition-colors cursor-pointer`}
-          title="Adelantar 10 segundos"
-          aria-label="Adelantar 10 segundos"
-        >
-          <RotateCw className={isMobileLandscape ? 'w-4 h-4' : 'w-5 h-5'} />
-          <span className="text-[9px] font-mono-tabular text-slate-500 dark:text-slate-400">
-            +10s
-          </span>
-        </button>
+        {isLongTrack && (
+          <button
+            type="button"
+            onClick={() => onSeekBySeconds(10)}
+            className="min-h-[44px] min-w-[44px] rounded-xl text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5 flex flex-col items-center justify-center transition-colors cursor-pointer"
+            title="Adelantar 10 segundos"
+            aria-label="Adelantar 10 segundos"
+          >
+            <RotateCw className="w-5 h-5" />
+            <span className="text-[11px] font-mono-tabular text-slate-500 dark:text-slate-400">
+              +10s
+            </span>
+          </button>
+        )}
       </div>
     </>
   );

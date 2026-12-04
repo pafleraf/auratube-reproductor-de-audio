@@ -5,7 +5,7 @@ export interface VersionReleaseEntry {
   highlights: ReadonlyArray<string>;
 }
 
-export const APP_VERSION = '2.7.0';
+export const APP_VERSION = '2.8.0';
 export const APP_RELEASE_DATE = '2026-12-04';
 
 /**
@@ -13,6 +13,18 @@ export const APP_RELEASE_DATE = '2026-12-04';
  * NOTE: Intentionally not rendered or exposed in the UI until explicitly requested.
  */
 export const VERSION_HISTORY: ReadonlyArray<VersionReleaseEntry> = [
+  {
+    version: '2.8.0',
+    date: '2026-12-04',
+    title: 'Rediseño del reproductor, navegación de 3 pestañas, ajustes simplificados y estética sobria',
+    highlights: [
+      'Reproductor despejado sin barra de estado superior, portada grande con doble toque ±10 s, título (18–20 px) y canal (14 px) debajo junto a fila compacta Guardar/Seguir, y hojas inferiores para Cola y Más (velocidad, temporizador y repetir).',
+      'Reducción de la barra de navegación a 3 pestañas (Reproduciendo, Biblioteca con Listas + Historial unificados, y Canales con punto indicador de episodios nuevos).',
+      'Popover de carga simplificado con botón Pegar (lectura directa del portapapeles) y enlace discreto Abrir archivo .vgm.',
+      'Ajustes reducidos a Tema, interruptor Igualar volumen entre pistas y Copia de seguridad JSON.',
+      'Tipografía única DM Sans con tabular-nums, ámbar reservado para Play/progreso/activo, objetivos táctiles de 44 px y reemplazo de Recharts por gráfico nativo ligero en CSS.',
+    ],
+  },
   {
     version: '2.7.0',
     date: '2026-12-04',

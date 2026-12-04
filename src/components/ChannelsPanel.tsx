@@ -12,7 +12,6 @@ import {
   UserPlus,
 } from 'lucide-react';
 import { ChannelEpisode, SubscribedChannel, Track } from '../types';
-import { ButtonScale } from '../domain/storageKeys';
 import { formatDuration, formatRelativeTime } from '../utils/youtube';
 import { TrackArtwork } from './TrackArtwork';
 
@@ -27,8 +26,6 @@ interface ChannelsPanelProps {
   isSubscribingChannel: boolean;
   isRefreshingFeed: boolean;
   selectedVideoKey: string | null;
-  isMobileLandscape: boolean;
-  rightBtnScale: ButtonScale;
   rActionBtnClass: string;
   rIconBtnClass: string;
   rRowArtworkClass: string;
@@ -56,8 +53,6 @@ export const ChannelsPanel: React.FC<ChannelsPanelProps> = ({
   isSubscribingChannel,
   isRefreshingFeed,
   selectedVideoKey,
-  isMobileLandscape,
-  rightBtnScale,
   rActionBtnClass,
   rIconBtnClass,
   rRowArtworkClass,
@@ -86,73 +81,66 @@ export const ChannelsPanel: React.FC<ChannelsPanelProps> = ({
       className={`flex-1 min-h-0 flex flex-col overflow-hidden ${tabTransitionClass}`}
     >
       {/* Top Subscribe Bar + Refresh Feed */}
-      <div
-        className={`${
-          isMobileLandscape ? 'p-2 space-y-2' : 'p-3 sm:p-4 space-y-2.5'
-        } border-b border-slate-200 dark:border-white/[0.06] shrink-0`}
-      >
+      <div className="p-3 sm:p-4 space-y-2.5 border-b border-slate-200 dark:border-white/[0.06] shrink-0">
         <form
           onSubmit={async (e) => {
             e.preventDefault();
             const ok = await onSubscribeByQuery(channelQuery);
             if (ok) setChannelQuery('');
           }}
-          className="flex items-center gap-1.5"
+          className="flex items-center gap-2"
         >
           <div className="relative flex-1 flex items-center">
-            <Search className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 absolute left-3 pointer-events-none" />
+            <Search className="w-4 h-4 text-slate-400 dark:text-slate-500 absolute left-3.5 pointer-events-none" />
             <input
               type="text"
               value={channelQuery}
               onChange={(e) => setChannelQuery(e.target.value)}
               placeholder="Buscar canal, @handle o URL..."
-              className={`w-full ${
-                rightBtnScale === 'sm' ? 'min-h-[32px] text-xs' : 'min-h-[38px] text-xs sm:text-sm'
-              } pl-8 pr-3 rounded-xl bg-slate-50 dark:bg-[#090A0F] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-amber-500`}
+              className="w-full min-h-[44px] text-xs sm:text-sm pl-9 pr-3 rounded-xl bg-slate-50 dark:bg-[#090A0F] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-slate-400 dark:focus:border-white/30"
               disabled={isSubscribingChannel}
             />
           </div>
           <button
             type="submit"
             disabled={isSubscribingChannel || !channelQuery.trim()}
-            className={`${rActionBtnClass} bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold flex items-center gap-1 disabled:opacity-40 transition-colors whitespace-nowrap shrink-0 cursor-pointer`}
+            className={`${rActionBtnClass} bg-slate-900 dark:bg-white text-white dark:text-slate-950 font-semibold flex items-center gap-1.5 disabled:opacity-40 transition-opacity whitespace-nowrap shrink-0 cursor-pointer`}
           >
             {isSubscribingChannel ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              <Loader2 className="w-4 h-4 animate-spin" />
             ) : (
-              <UserPlus className="w-3.5 h-3.5" />
+              <UserPlus className="w-4 h-4" />
             )}
-            <span>Suscribir</span>
+            <span>Seguir</span>
           </button>
           <button
             type="button"
             onClick={onRefreshChannelsFeed}
             disabled={isRefreshingFeed || subscriptions.length === 0}
-            className={`${rIconBtnClass} bg-slate-50 dark:bg-[#090A0F] border border-slate-200 dark:border-white/10 hover:border-amber-500/40 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white flex items-center justify-center transition-colors disabled:opacity-40 cursor-pointer`}
-            title="Comprobar nuevos episodios en todos los canales"
-            aria-label="Actualizar feed de canales"
+            className={`${rIconBtnClass} bg-slate-50 dark:bg-[#090A0F] border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white flex items-center justify-center transition-colors disabled:opacity-40 cursor-pointer`}
+            title="Comprobar nuevos episodios"
+            aria-label="Actualizar canales"
           >
-            <RefreshCw
-              className={`w-3.5 h-3.5 ${
-                isRefreshingFeed ? 'animate-spin text-amber-600 dark:text-amber-400' : ''
-              }`}
-            />
+            <RefreshCw className={`w-4 h-4 ${isRefreshingFeed ? 'animate-spin' : ''}`} />
           </button>
         </form>
 
         {/* Horizontal Channel Filter Selector */}
         {subscriptions.length > 0 && (
-          <div className="flex items-center gap-1.5 overflow-x-auto custom-scroll pb-0.5">
+          <div className="flex items-center gap-2 overflow-x-auto custom-scroll pb-0.5">
             <button
+              type="button"
               onClick={() => onSelectChannelFilter('all')}
-              className={`${rActionBtnClass} font-medium flex items-center gap-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`${rActionBtnClass} font-medium flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 selectedChannelFilter === 'all'
                   ? 'bg-amber-500 text-slate-950 font-semibold'
                   : 'bg-slate-50 dark:bg-[#090A0F] border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
               <span>Todos</span>
-              <span className="font-mono-tabular opacity-80">({newCountByChannel.total})</span>
+              {newCountByChannel.total > 0 && (
+                <span className="font-mono-tabular opacity-80">({newCountByChannel.total})</span>
+              )}
             </button>
 
             {subscriptions.map((ch) => {
@@ -161,8 +149,9 @@ export const ChannelsPanel: React.FC<ChannelsPanelProps> = ({
               return (
                 <button
                   key={ch.channelId}
+                  type="button"
                   onClick={() => onSelectChannelFilter(ch.channelId)}
-                  className={`${rActionBtnClass} font-medium flex items-center gap-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`${rActionBtnClass} font-medium flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     isSelected
                       ? 'bg-amber-500 text-slate-950 font-semibold'
                       : 'bg-slate-50 dark:bg-[#090A0F] border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
@@ -170,13 +159,7 @@ export const ChannelsPanel: React.FC<ChannelsPanelProps> = ({
                 >
                   <span>{ch.name}</span>
                   {chNewCount > 0 && (
-                    <span
-                      className={`font-mono-tabular font-semibold ${
-                        isSelected ? 'text-slate-950' : 'text-amber-600 dark:text-amber-400'
-                      }`}
-                    >
-                      ({chNewCount})
-                    </span>
+                    <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" />
                   )}
                 </button>
               );
@@ -187,8 +170,8 @@ export const ChannelsPanel: React.FC<ChannelsPanelProps> = ({
 
       {/* Active Channel Header */}
       {activeChannel && (
-        <div className="px-3 py-1.5 bg-slate-50 dark:bg-[#090A0F]/60 border-b border-slate-200 dark:border-white/[0.05] flex items-center justify-between gap-2 shrink-0">
-          <div className="min-w-0 flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300">
+        <div className="px-4 py-2 bg-slate-50 dark:bg-[#090A0F]/60 border-b border-slate-200 dark:border-white/[0.05] flex items-center justify-between gap-2 shrink-0">
+          <div className="min-w-0 flex items-center gap-1.5 text-xs sm:text-[13px] text-slate-600 dark:text-slate-300">
             <span className="font-semibold text-slate-900 dark:text-white truncate">
               {activeChannel.name}
             </span>
@@ -202,22 +185,23 @@ export const ChannelsPanel: React.FC<ChannelsPanelProps> = ({
             </span>
           </div>
           <button
+            type="button"
             onClick={() => onUnsubscribeChannel(activeChannel.channelId, activeChannel.name)}
-            className={`${rActionBtnClass} text-slate-500 dark:text-slate-400 hover:text-red-500 dark:hover:text-red-400 hover:bg-slate-100 dark:hover:bg-white/5 flex items-center gap-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer`}
+            className={`${rActionBtnClass} text-slate-500 dark:text-slate-400 hover:text-red-500 dark:hover:text-red-400 hover:bg-slate-100 dark:hover:bg-white/5 flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer`}
           >
-            <Trash2 className="w-3.5 h-3.5" />
-            <span>Dejar</span>
+            <Trash2 className="w-4 h-4" />
+            <span>Dejar de seguir</span>
           </button>
         </div>
       )}
 
-      {/* Unified Chronological Episodes Feed */}
-      <div className="flex-1 min-h-0 overflow-y-auto custom-scroll p-2.5 sm:p-4 divide-y divide-slate-100 dark:divide-white/[0.05]">
+      {/* Chronological Episodes Feed */}
+      <div className="flex-1 min-h-0 overflow-y-auto custom-scroll p-3 sm:p-4 divide-y divide-slate-100 dark:divide-white/[0.05]">
         {displayedChannelEpisodes.length === 0 ? (
           <div className="h-full flex flex-col items-center justify-center text-center text-slate-500 dark:text-slate-400 p-4">
             <Radio className="w-8 h-8 text-slate-400 dark:text-slate-600 mb-2" />
             <p className="text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-300">
-              Sin canales suscritos todavía
+              Sin canales seguidos todavía
             </p>
           </div>
         ) : (
@@ -247,22 +231,21 @@ export const ChannelsPanel: React.FC<ChannelsPanelProps> = ({
                     onReorderChannelEpisode(fromIdx, idx);
                   }
                 }}
-                className={`${
-                  rightBtnScale === 'sm' ? 'py-1.5 px-2' : 'py-2 px-2.5'
-                } rounded-xl flex items-center justify-between gap-2 transition-colors ${
-                  isSelected
-                    ? 'bg-slate-100 dark:bg-white/[0.06] border border-amber-500/40 dark:border-amber-500/30'
-                    : isNew
-                    ? 'bg-amber-500/[0.08] dark:bg-amber-500/[0.06] hover:bg-amber-500/[0.14] dark:hover:bg-amber-500/[0.1] border border-transparent'
-                    : 'hover:bg-slate-100/80 dark:hover:bg-white/[0.03] border border-transparent'
+                className={`py-2 px-2.5 rounded-xl flex items-center justify-between gap-2 transition-colors ${
+                  isCurrentlyPlaying
+                    ? 'bg-amber-500/12 dark:bg-amber-500/10'
+                    : isSelected
+                    ? 'bg-slate-100 dark:bg-white/[0.06]'
+                    : 'hover:bg-slate-100/80 dark:hover:bg-white/[0.03]'
                 }`}
               >
                 <button
+                  type="button"
                   onClick={() => {
                     onSelectVideoKey(rowKey);
                     onPlayEpisode(ep);
                   }}
-                  className="flex-1 min-w-0 flex items-center gap-2.5 text-left cursor-pointer"
+                  className="flex-1 min-w-0 flex items-center gap-3 text-left cursor-pointer"
                 >
                   <TrackArtwork
                     src={ep.thumbnailUrl}
@@ -272,40 +255,34 @@ export const ChannelsPanel: React.FC<ChannelsPanelProps> = ({
                   />
                   <div className="min-w-0 flex-1">
                     <p
-                      className={`${
-                        rightBtnScale === 'sm' ? 'text-xs' : 'text-xs sm:text-sm'
-                      } truncate ${
-                        isNew
+                      className={`text-xs sm:text-sm truncate ${
+                        isCurrentlyPlaying
+                          ? 'font-semibold text-amber-500'
+                          : isNew
                           ? 'font-semibold text-slate-900 dark:text-white'
                           : 'font-medium text-slate-800 dark:text-slate-200'
                       }`}
                     >
                       {ep.title}
                     </p>
-                    <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 truncate font-mono-tabular">
+                    <div className="mt-0.5 flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 truncate font-mono-tabular">
                       {isNew && (
-                        <>
-                          <span className="font-sans font-bold text-amber-600 dark:text-amber-400 tracking-wide">
-                            NUEVO
-                          </span>
-                          <span aria-hidden="true" className="text-amber-600 dark:text-amber-400">
-                            ·
-                          </span>
-                        </>
+                        <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" />
                       )}
-                      <span className="font-sans text-slate-700 dark:text-slate-300 truncate">
+                      <span className="text-slate-700 dark:text-slate-300 truncate">
                         {ep.channelName}
                       </span>
                       <span aria-hidden="true">·</span>
                       <span>{formatDuration(ep.durationSeconds)}</span>
                       <span aria-hidden="true">·</span>
-                      <span className="font-sans">{formatRelativeTime(ep.publishedAt)}</span>
+                      <span>{formatRelativeTime(ep.publishedAt)}</span>
                     </div>
                   </div>
                 </button>
 
                 <div className="flex items-center gap-0.5 shrink-0">
                   <button
+                    type="button"
                     onClick={(e) => {
                       e.stopPropagation();
                       onSelectVideoKey(rowKey);
@@ -313,12 +290,13 @@ export const ChannelsPanel: React.FC<ChannelsPanelProps> = ({
                     }}
                     disabled={idx === 0}
                     className={`${rIconBtnClass} text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-white/5 disabled:opacity-25 flex items-center justify-center transition-colors cursor-pointer`}
-                    title="Subir vídeo"
-                    aria-label="Subir vídeo"
+                    title="Subir episodio"
+                    aria-label="Subir episodio"
                   >
-                    <ArrowUp className="w-3.5 h-3.5" />
+                    <ArrowUp className="w-4 h-4" />
                   </button>
                   <button
+                    type="button"
                     onClick={(e) => {
                       e.stopPropagation();
                       onSelectVideoKey(rowKey);
@@ -326,45 +304,48 @@ export const ChannelsPanel: React.FC<ChannelsPanelProps> = ({
                     }}
                     disabled={idx === displayedChannelEpisodes.length - 1}
                     className={`${rIconBtnClass} text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-white/5 disabled:opacity-25 flex items-center justify-center transition-colors cursor-pointer`}
-                    title="Bajar vídeo"
-                    aria-label="Bajar vídeo"
+                    title="Bajar episodio"
+                    aria-label="Bajar episodio"
                   >
-                    <ArrowDown className="w-3.5 h-3.5" />
+                    <ArrowDown className="w-4 h-4" />
                   </button>
                   <button
+                    type="button"
                     onClick={(e) => {
                       e.stopPropagation();
                       onSelectVideoKey(rowKey);
                       onEnqueueEpisode(ep);
                     }}
                     className={`${rIconBtnClass} text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-white/5 flex items-center justify-center transition-colors cursor-pointer`}
-                    title="Añadir episodio a la cola"
-                    aria-label="Añadir episodio a la cola"
+                    title="Añadir a la cola"
+                    aria-label="Añadir a la cola"
                   >
-                    <Plus className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                    <Plus className="w-4 h-4" />
                   </button>
                   <button
+                    type="button"
                     onClick={(e) => {
                       e.stopPropagation();
                       onSelectVideoKey(rowKey);
                       onOpenAddToPlaylist(ep);
                     }}
-                    className={`${rIconBtnClass} text-slate-500 dark:text-slate-400 hover:text-amber-600 dark:hover:text-amber-400 hover:bg-slate-200/70 dark:hover:bg-white/5 flex items-center justify-center transition-colors cursor-pointer`}
-                    title="Guardar episodio en lista"
-                    aria-label="Guardar episodio en lista"
+                    className={`${rIconBtnClass} text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-white/5 flex items-center justify-center transition-colors cursor-pointer`}
+                    title="Guardar en lista"
+                    aria-label="Guardar en lista"
                   >
-                    <BookmarkPlus className="w-3.5 h-3.5" />
+                    <BookmarkPlus className="w-4 h-4" />
                   </button>
                   <button
+                    type="button"
                     onClick={(e) => {
                       e.stopPropagation();
                       onDeleteChannelEpisode(ep.channelId, ep.videoId);
                     }}
                     className={`${rIconBtnClass} text-slate-500 dark:text-slate-400 hover:text-red-500 dark:hover:text-red-400 hover:bg-slate-200/70 dark:hover:bg-white/5 flex items-center justify-center transition-colors cursor-pointer`}
-                    title="Eliminar vídeo del canal"
-                    aria-label="Eliminar vídeo del canal"
+                    title="Eliminar episodio"
+                    aria-label="Eliminar episodio"
                   >
-                    <Trash2 className="w-3.5 h-3.5" />
+                    <Trash2 className="w-4 h-4" />
                   </button>
                 </div>
               </div>

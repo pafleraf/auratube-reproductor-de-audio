@@ -1,13 +1,4 @@
 import React, { useMemo } from 'react';
-import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  Tooltip,
-  ResponsiveContainer,
-  Cell,
-} from 'recharts';
 import { HistoryItem } from '../types';
 
 export function getLocalDateKey(date = new Date()): string {
@@ -19,7 +10,6 @@ export function getLocalDateKey(date = new Date()): string {
 
 export function buildInitialDailyListeningSeconds(): Record<string, number> {
   const now = new Date();
-  // Seed realistic baseline listening activity across the last 7 days (in seconds)
   const sampleDailySeconds = [3900, 5400, 2700, 6300, 4500, 7200, 2400];
   const initialMap: Record<string, number> = {};
   for (let i = 6; i >= 0; i--) {
@@ -44,7 +34,6 @@ interface DailyPoint {
 interface ListeningHistoryChartProps {
   dailyListeningSeconds: Record<string, number>;
   history: HistoryItem[];
-  compact?: boolean;
 }
 
 const SHORT_WEEKDAYS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
@@ -61,13 +50,11 @@ function formatListeningSummary(totalSec: number): string {
 export const ListeningHistoryChart: React.FC<ListeningHistoryChartProps> = ({
   dailyListeningSeconds,
   history,
-  compact = false,
 }) => {
-  const { chartData, total7DaysSec, avgDailySec } = useMemo(() => {
+  const { chartData, maxSec, total7DaysSec, avgDailySec } = useMemo(() => {
     const now = new Date();
     const todayKey = getLocalDateKey(now);
 
-    // Also include any listening positions recorded in history items by date
     const historySecByDate: Record<string, number> = {};
     for (const item of history) {
       const k = getLocalDateKey(new Date(item.playedAt));
@@ -77,6 +64,7 @@ export const ListeningHistoryChart: React.FC<ListeningHistoryChartProps> = ({
 
     const points: DailyPoint[] = [];
     let sumSec = 0;
+    let peakSec = 1800;
 
     for (let i = 6; i >= 0; i--) {
       const d = new Date(now);
@@ -85,107 +73,86 @@ export const ListeningHistoryChart: React.FC<ListeningHistoryChartProps> = ({
       const storedSec = dailyListeningSeconds[key] ?? 0;
       const effectiveSec = Math.max(storedSec, historySecByDate[key] ?? 0);
       sumSec += effectiveSec;
-
-      const hours = Number((effectiveSec / 3600).toFixed(2));
-      const minutes = Math.round(effectiveSec / 60);
-      const isToday = key === todayKey;
+      if (effectiveSec > peakSec) peakSec = effectiveSec;
 
       points.push({
         dateKey: key,
-        dayLabel: isToday ? 'Hoy' : SHORT_WEEKDAYS[d.getDay()],
+        dayLabel: key === todayKey ? 'Hoy' : SHORT_WEEKDAYS[d.getDay()],
         fullDateLabel: d.toLocaleDateString('es-ES', {
           weekday: 'short',
           day: '2-digit',
           month: 'short',
         }),
-        hours,
-        minutes,
+        hours: Number((effectiveSec / 3600).toFixed(1)),
+        minutes: Math.round(effectiveSec / 60),
         totalSeconds: effectiveSec,
-        isToday,
+        isToday: key === todayKey,
       });
     }
 
     return {
       chartData: points,
+      maxSec: peakSec,
       total7DaysSec: sumSec,
       avgDailySec: Math.round(sumSec / 7),
     };
   }, [dailyListeningSeconds, history]);
 
   return (
-    <div
-      className={`${
-        compact ? 'px-2.5 py-2' : 'px-3 sm:px-4 py-2.5 sm:py-3'
-      } border-b border-slate-200 dark:border-white/[0.06] bg-slate-50/90 dark:bg-[#090A0F]/60 shrink-0 transition-colors`}
-    >
-      {/* Header Row: Title + Clean Unboxed Total & Daily Average */}
-      <div className="flex items-center justify-between gap-2 mb-2">
-        <div className="min-w-0">
-          <h3 className="text-[11px] sm:text-xs font-semibold text-slate-800 dark:text-slate-200 truncate">
-            Horas de escucha diarias (Últimos 7 días)
-          </h3>
-        </div>
-        <div className="flex items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-400 font-mono-tabular shrink-0">
+    <div className="p-3.5 sm:p-4 rounded-xl bg-slate-50 dark:bg-[#090A0F]/80 border border-slate-200/80 dark:border-white/[0.06] space-y-3">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs sm:text-[13px] font-medium text-slate-700 dark:text-slate-300">
+          Últimos 7 días
+        </span>
+        <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 font-mono-tabular">
           <span>
-            Total: <strong className="text-amber-600 dark:text-amber-400 font-semibold">{formatListeningSummary(total7DaysSec)}</strong>
+            Total <strong className="text-slate-900 dark:text-white">{formatListeningSummary(total7DaysSec)}</strong>
           </span>
           <span aria-hidden="true">·</span>
           <span>
-            Media: <strong className="text-slate-800 dark:text-slate-200 font-semibold">{formatListeningSummary(avgDailySec)}/día</strong>
+            Media <strong className="text-slate-700 dark:text-slate-300">{formatListeningSummary(avgDailySec)}/día</strong>
           </span>
         </div>
       </div>
 
-      {/* Recharts Rounded Amber BarChart */}
-      <div className={compact ? 'h-24 w-full' : 'h-32 sm:h-36 w-full'}>
-        <ResponsiveContainer width="100%" height="100%">
-          <BarChart
-            data={chartData}
-            margin={{ top: 6, right: 4, left: -24, bottom: 0 }}
-            barCategoryGap="24%"
-          >
-            <XAxis
-              dataKey="dayLabel"
-              axisLine={false}
-              tickLine={false}
-              tick={{ fill: '#64748B', fontSize: 10, fontFamily: 'JetBrains Mono, monospace' }}
-              dy={4}
-            />
-            <YAxis
-              axisLine={false}
-              tickLine={false}
-              tick={{ fill: '#64748B', fontSize: 10, fontFamily: 'JetBrains Mono, monospace' }}
-              tickFormatter={(val: number) => `${val}h`}
-              width={44}
-              allowDecimals={true}
-            />
-            <Tooltip
-              cursor={{ fill: 'rgba(245, 158, 11, 0.1)', radius: 6 }}
-              content={({ active, payload }) => {
-                if (!active || !payload || payload.length === 0) return null;
-                const point = payload[0].payload as DailyPoint;
-                return (
-                  <div className="px-2.5 py-1.5 rounded-xl bg-white dark:bg-[#090A0F] border border-amber-500/40 shadow-xl text-[11px] font-mono-tabular">
-                    <p className="font-sans font-semibold text-slate-800 dark:text-slate-200 capitalize">
-                      {point.fullDateLabel} {point.isToday ? '(Hoy)' : ''}
-                    </p>
-                    <p className="text-amber-600 dark:text-amber-400 font-bold mt-0.5">
-                      {point.hours} h ({point.minutes} min)
-                    </p>
-                  </div>
-                );
-              }}
-            />
-            <Bar dataKey="hours" radius={[6, 6, 2, 2]} maxBarSize={28}>
-              {chartData.map((entry) => (
-                <Cell
-                  key={entry.dateKey}
-                  fill={entry.isToday ? '#F59E0B' : 'rgba(245, 158, 11, 0.58)'}
+      {/* Lightweight Native CSS Bar Chart (Replaces Recharts) */}
+      <div className="grid grid-cols-7 gap-2 items-end h-24 pt-2">
+        {chartData.map((point) => {
+          const heightPct =
+            point.totalSeconds > 0
+              ? Math.max(10, Math.round((point.totalSeconds / maxSec) * 100))
+              : 4;
+          return (
+            <div
+              key={point.dateKey}
+              className="flex flex-col items-center justify-end h-full gap-1.5"
+              title={`${point.fullDateLabel}: ${formatListeningSummary(point.totalSeconds)}`}
+            >
+              <span className="text-[12px] text-slate-500 dark:text-slate-400 font-mono-tabular leading-none">
+                {point.totalSeconds >= 3600 ? `${point.hours}h` : `${point.minutes}m`}
+              </span>
+              <div className="w-full max-w-[28px] flex-1 flex items-end bg-slate-200/70 dark:bg-white/[0.06] rounded-md overflow-hidden">
+                <div
+                  style={{ height: `${heightPct}%` }}
+                  className={`w-full rounded-md transition-all duration-300 ${
+                    point.isToday
+                      ? 'bg-amber-500'
+                      : 'bg-slate-400 dark:bg-slate-600'
+                  }`}
                 />
-              ))}
-            </Bar>
-          </BarChart>
-        </ResponsiveContainer>
+              </div>
+              <span
+                className={`text-xs font-mono-tabular leading-none ${
+                  point.isToday
+                    ? 'font-semibold text-slate-900 dark:text-white'
+                    : 'text-slate-500 dark:text-slate-400'
+                }`}
+              >
+                {point.dayLabel}
+              </span>
+            </div>
+          );
+        })}
       </div>
     </div>
   );

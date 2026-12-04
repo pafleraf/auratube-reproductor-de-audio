@@ -3,14 +3,13 @@ import {
   ArrowDown,
   ArrowUp,
   BookmarkPlus,
-  Cpu,
   GripVertical,
   Search,
   Trash2,
+  Upload,
   X,
 } from 'lucide-react';
 import { Track } from '../types';
-import { ButtonScale } from '../domain/storageKeys';
 import { formatDuration } from '../utils/youtube';
 import { TrackArtwork } from './TrackArtwork';
 
@@ -25,7 +24,6 @@ interface QueuePanelProps {
   newlyQueuedVideoId: string | null;
   queueListRef: React.RefObject<HTMLDivElement | null>;
   isMobileLandscape: boolean;
-  rightBtnScale: ButtonScale;
   rIconBtnClass: string;
   rRowArtworkClass: string;
   tabTransitionClass: string;
@@ -46,10 +44,7 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({
   savedPositions,
   queueSearch,
   selectedVideoKey,
-  newlyQueuedVideoId,
   queueListRef,
-  isMobileLandscape,
-  rightBtnScale,
   rIconBtnClass,
   rRowArtworkClass,
   tabTransitionClass,
@@ -185,50 +180,41 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({
     >
       {/* Drag & Drop Overlay for Local .vgm / .vgz Files */}
       {isQueueFileDropActive && (
-        <div className="pointer-events-none absolute inset-2 z-30 rounded-2xl bg-amber-500/15 dark:bg-amber-500/20 border-2 border-dashed border-amber-500 backdrop-blur-xs flex flex-col items-center justify-center gap-2 text-center p-4">
-          <Cpu className="w-8 h-8 text-amber-600 dark:text-amber-400 animate-bounce" />
-          <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
-            Suelta tus archivos .VGM o .VGZ aquí para añadirlos a la cola
-          </p>
-          <p className="text-[11px] font-mono-tabular text-amber-700 dark:text-amber-300">
-            Lectura automática de etiquetas GD3 y síntesis de chip a 44.1 kHz
+        <div className="pointer-events-none absolute inset-3 z-30 rounded-2xl bg-slate-900/10 dark:bg-white/10 border-2 border-dashed border-slate-400 dark:border-white/30 backdrop-blur-xs flex flex-col items-center justify-center gap-2 text-center p-4">
+          <Upload className="w-7 h-7 text-slate-700 dark:text-slate-200" />
+          <p className="text-sm font-semibold text-slate-900 dark:text-white">
+            Suelta tus archivos .vgm aquí para añadirlos a la cola
           </p>
         </div>
       )}
 
-      {/* Instant Queue Search Bar */}
-      <div
-        className={`${
-          isMobileLandscape ? 'p-2' : 'p-2.5 sm:p-3.5'
-        } border-b border-slate-200 dark:border-white/[0.06] shrink-0`}
-      >
+      {/* Queue Search Bar */}
+      <div className="p-3 sm:p-4 border-b border-slate-200 dark:border-white/[0.06] shrink-0">
         <div className="relative flex items-center">
-          <Search className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 absolute left-3 pointer-events-none" />
+          <Search className="w-4 h-4 text-slate-400 dark:text-slate-500 absolute left-3.5 pointer-events-none" />
           <input
             type="text"
             value={queueSearch}
             onChange={(e) => onChangeQueueSearch(e.target.value)}
             placeholder="Filtrar cola por título o canal..."
             aria-label="Filtrar cola por título o canal"
-            className={`w-full ${
-              rightBtnScale === 'sm' ? 'min-h-[32px] text-xs' : 'min-h-[38px] text-xs sm:text-sm'
-            } pl-8 ${
+            className={`w-full min-h-[44px] text-xs sm:text-sm pl-9 ${
               queueSearch ? 'pr-20' : 'pr-3'
-            } rounded-xl bg-slate-50 dark:bg-[#090A0F] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-amber-500 transition-colors`}
+            } rounded-xl bg-slate-50 dark:bg-[#090A0F] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-slate-400 dark:focus:border-white/30 transition-colors`}
           />
           {queueSearch && (
             <div className="absolute right-2 flex items-center gap-1">
-              <span className="text-[10px] font-mono-tabular text-slate-500 dark:text-slate-400 px-1">
+              <span className="text-xs font-mono-tabular text-slate-500 dark:text-slate-400 px-1">
                 {filteredQueue.length}/{queue.length}
               </span>
               <button
                 type="button"
                 onClick={() => onChangeQueueSearch('')}
-                className="w-6 h-6 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-white/10 flex items-center justify-center transition-colors cursor-pointer"
+                className="w-8 h-8 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-white/10 flex items-center justify-center transition-colors cursor-pointer"
                 title="Limpiar búsqueda"
                 aria-label="Limpiar búsqueda"
               >
-                <X className="w-3.5 h-3.5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
           )}
@@ -237,21 +223,14 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({
 
       <div
         ref={queueListRef}
-        className="flex-1 min-h-0 overflow-y-auto custom-scroll p-2.5 sm:p-4 space-y-1"
+        className="flex-1 min-h-0 overflow-y-auto custom-scroll p-3 sm:p-4 space-y-1"
       >
         {filteredQueue.length === 0 ? (
           <div className="h-full flex flex-col items-center justify-center text-center text-slate-500 dark:text-slate-400 p-4">
             <Search className="w-7 h-7 text-slate-400 dark:text-slate-600 mb-2" />
             <p className="text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-300">
-              No se encontraron pistas para &ldquo;{queueSearch}&rdquo;
+              No se encontraron pistas
             </p>
-            <button
-              type="button"
-              onClick={() => onChangeQueueSearch('')}
-              className="mt-2.5 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 border border-slate-200 dark:border-white/10 text-xs font-medium text-amber-600 dark:text-amber-400 transition-colors cursor-pointer"
-            >
-              Limpiar filtro
-            </button>
           </div>
         ) : (
           filteredQueue.map(({ track, realIdx }, visibleIdx) => {
@@ -264,7 +243,6 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({
               draggingQueueIdx !== null &&
               draggingQueueIdx !== realIdx;
             const savedPos = savedPositions[track.videoId] || 0;
-            const isNewlyAdded = newlyQueuedVideoId === track.videoId;
 
             const prevTargetRealIdx =
               visibleIdx > 0 ? filteredQueue[visibleIdx - 1].realIdx : realIdx - 1;
@@ -278,9 +256,6 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({
                 key={rowKey}
                 data-queue-idx={realIdx}
                 draggable
-                style={{
-                  animationDelay: isNewlyAdded ? '0ms' : `${Math.min(visibleIdx * 22, 160)}ms`,
-                }}
                 onClick={() => onSelectVideoKey(rowKey)}
                 onDragStart={(e) => {
                   activeDragIdxRef.current = realIdx;
@@ -313,21 +288,19 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({
                   setDraggingQueueIdx(null);
                   setDragOverQueueIdx(null);
                 }}
-                className={`${rightBtnScale === 'sm' ? 'py-1.5 px-2' : 'py-2 px-2.5'} ${
-                  isNewlyAdded ? 'queue-item-newly-added' : 'queue-item-slide-in'
-                } rounded-xl flex items-center justify-between gap-2 transition-all select-none ${
+                className={`py-2 px-2.5 rounded-xl flex items-center justify-between gap-2 transition-colors select-none ${
                   isDraggingThis
-                    ? 'bg-amber-500/20 ring-1 ring-amber-400/70 shadow-xl scale-[1.01] z-20 relative'
+                    ? 'bg-slate-200 dark:bg-white/15 shadow-lg z-20 relative'
                     : isDragOverThis
-                    ? 'bg-slate-100 dark:bg-white/[0.06] ring-1 ring-amber-400/50'
+                    ? 'bg-slate-100 dark:bg-white/[0.08]'
                     : isCurrent
-                    ? 'bg-amber-500/12 dark:bg-amber-500/10 border border-amber-500/35 dark:border-amber-500/25'
+                    ? 'bg-amber-500/12 dark:bg-amber-500/10 border border-amber-500/35'
                     : isSelected
-                    ? 'bg-slate-100 dark:bg-white/[0.05] border border-amber-500/40 dark:border-amber-500/30'
+                    ? 'bg-slate-100 dark:bg-white/[0.06] border border-transparent'
                     : 'hover:bg-slate-100/80 dark:hover:bg-white/[0.03] border border-transparent'
                 }`}
               >
-                {/* Tactile Drag Handle */}
+                {/* Tactile 44px Drag Handle */}
                 <div
                   role="button"
                   tabIndex={0}
@@ -353,17 +326,18 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({
                       onReorderQueueTrack(realIdx, nextTargetRealIdx);
                     }
                   }}
-                  className={`${rIconBtnClass} touch-none cursor-grab active:cursor-grabbing text-slate-400 dark:text-slate-500 hover:text-amber-600 dark:hover:text-amber-400 active:text-amber-500 dark:active:text-amber-300 flex items-center justify-center shrink-0 transition-colors`}
+                  className={`${rIconBtnClass} touch-none cursor-grab active:cursor-grabbing text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-200 flex items-center justify-center shrink-0 transition-colors`}
                 >
                   <GripVertical className="w-4 h-4" />
                 </div>
 
                 <button
+                  type="button"
                   onClick={() => {
                     onSelectVideoKey(rowKey);
                     onPlayTrackAtIndex(realIdx);
                   }}
-                  className="flex-1 min-w-0 flex items-center gap-2.5 text-left cursor-pointer"
+                  className="flex-1 min-w-0 flex items-center gap-3 text-left cursor-pointer"
                 >
                   <TrackArtwork
                     src={track.thumbnailUrl}
@@ -373,42 +347,22 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({
                   />
                   <div className="min-w-0 flex-1">
                     <p
-                      className={`${
-                        rightBtnScale === 'sm' ? 'text-xs' : 'text-xs sm:text-sm'
-                      } font-medium truncate ${
+                      className={`text-xs sm:text-sm font-medium truncate ${
                         isCurrent
-                          ? 'text-amber-600 dark:text-amber-400 font-semibold'
+                          ? 'text-amber-500 font-semibold'
                           : 'text-slate-900 dark:text-slate-100'
                       }`}
                     >
                       {track.title}
                     </p>
-                    <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 truncate font-mono-tabular">
-                      <span className="font-sans truncate">{track.author}</span>
-                      {track.isLocalVgm && track.vgmMetadata && (
-                        <>
-                          <span aria-hidden="true">·</span>
-                          <span className="text-amber-600 dark:text-amber-400 truncate">
-                            {track.vgmMetadata.chips[0]}
-                          </span>
-                          {track.vgmMetadata.systemName && (
-                            <>
-                              <span aria-hidden="true">·</span>
-                              <span className="truncate hidden sm:inline">
-                                {track.vgmMetadata.systemName}
-                              </span>
-                            </>
-                          )}
-                        </>
-                      )}
+                    <div className="mt-0.5 flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 truncate font-mono-tabular">
+                      <span className="truncate">{track.author}</span>
                       <span aria-hidden="true">·</span>
                       <span>{formatDuration(track.durationSeconds)}</span>
                       {savedPos > 5 && (
                         <>
                           <span aria-hidden="true">·</span>
-                          <span className="text-amber-600 dark:text-amber-300/90">
-                            {formatDuration(savedPos)}
-                          </span>
+                          <span>{formatDuration(savedPos)}</span>
                         </>
                       )}
                     </div>
@@ -417,6 +371,7 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({
 
                 <div className="flex items-center gap-0.5 shrink-0">
                   <button
+                    type="button"
                     onClick={(e) => {
                       e.stopPropagation();
                       onSelectVideoKey(rowKey);
@@ -424,12 +379,13 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({
                     }}
                     disabled={visibleIdx === 0 || prevTargetRealIdx < 0}
                     className={`${rIconBtnClass} text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-white/5 disabled:opacity-25 flex items-center justify-center transition-colors cursor-pointer`}
-                    title="Subir vídeo"
-                    aria-label="Subir vídeo"
+                    title="Subir pista"
+                    aria-label="Subir pista"
                   >
-                    <ArrowUp className="w-3.5 h-3.5" />
+                    <ArrowUp className="w-4 h-4" />
                   </button>
                   <button
+                    type="button"
                     onClick={(e) => {
                       e.stopPropagation();
                       onSelectVideoKey(rowKey);
@@ -439,24 +395,26 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({
                       visibleIdx === filteredQueue.length - 1 || nextTargetRealIdx >= queue.length
                     }
                     className={`${rIconBtnClass} text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-white/5 disabled:opacity-25 flex items-center justify-center transition-colors cursor-pointer`}
-                    title="Bajar vídeo"
-                    aria-label="Bajar vídeo"
+                    title="Bajar pista"
+                    aria-label="Bajar pista"
                   >
-                    <ArrowDown className="w-3.5 h-3.5" />
+                    <ArrowDown className="w-4 h-4" />
                   </button>
                   <button
+                    type="button"
                     onClick={(e) => {
                       e.stopPropagation();
                       onSelectVideoKey(rowKey);
                       onOpenAddToPlaylist(track);
                     }}
-                    className={`${rIconBtnClass} text-slate-500 dark:text-slate-400 hover:text-amber-600 dark:hover:text-amber-400 hover:bg-slate-200/70 dark:hover:bg-white/5 flex items-center justify-center transition-colors cursor-pointer`}
+                    className={`${rIconBtnClass} text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-white/5 flex items-center justify-center transition-colors cursor-pointer`}
                     title="Añadir a lista"
                     aria-label="Añadir a lista"
                   >
-                    <BookmarkPlus className="w-3.5 h-3.5" />
+                    <BookmarkPlus className="w-4 h-4" />
                   </button>
                   <button
+                    type="button"
                     onClick={(e) => {
                       e.stopPropagation();
                       onRemoveQueueTrack(realIdx);
@@ -465,7 +423,7 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({
                     title="Eliminar de la cola"
                     aria-label="Eliminar de la cola"
                   >
-                    <Trash2 className="w-3.5 h-3.5" />
+                    <Trash2 className="w-4 h-4" />
                   </button>
                 </div>
               </div>

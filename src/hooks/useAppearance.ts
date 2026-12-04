@@ -1,12 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ActiveTab } from '../types';
-import {
-  ButtonScale,
-  NightDimSettings,
-  STORAGE_KEYS,
-  ThemeMode,
-} from '../domain/storageKeys';
-import { computeEffectiveThemeState } from '../domain/playback';
+import { STORAGE_KEYS, ThemeMode } from '../domain/storageKeys';
 import { usePersistedState } from './usePersistedState';
 
 interface UseAppearanceOptions {
@@ -27,38 +21,7 @@ export function useAppearance({ notify }: UseAppearanceOptions) {
     return window.innerWidth >= 1024;
   });
 
-  const [leftSplitPct, setLeftSplitPct] = useState<number>(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEYS.SPLIT_PCT);
-      const parsed = saved ? parseFloat(saved) : 42;
-      return Number.isFinite(parsed) && parsed >= 30 && parsed <= 58 ? parsed : 42;
-    } catch {
-      return 42;
-    }
-  });
-
-  const [rightBtnScale, setRightBtnScale] = useState<ButtonScale>(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEYS.BTN_SCALE) as ButtonScale | null;
-      return saved === 'sm' || saved === 'md' || saved === 'lg' ? saved : 'md';
-    } catch {
-      return 'md';
-    }
-  });
-
-  const splitContainerRef = useRef<HTMLElement | null>(null);
-  const isDraggingSplitRef = useRef<boolean>(false);
-
-  const [activeTab, setActiveTabState] = useState<ActiveTab>(() => {
-    if (
-      typeof window !== 'undefined' &&
-      window.innerWidth > window.innerHeight &&
-      (window.innerHeight <= 560 || window.innerWidth < 1024)
-    ) {
-      return 'playlists';
-    }
-    return 'player';
-  });
+  const [activeTab, setActiveTabState] = useState<ActiveTab>('player');
   const [tabTransitionDir, setTabTransitionDir] = useState<'forward' | 'backward'>('forward');
 
   const setActiveTab = useCallback((next: ActiveTab | ((prev: ActiveTab) => ActiveTab)) => {
@@ -67,10 +30,8 @@ export function useAppearance({ notify }: UseAppearanceOptions) {
       if (resolved !== prev) {
         const order: Record<ActiveTab, number> = {
           player: 0,
-          queue: 1,
+          library: 1,
           channels: 2,
-          playlists: 3,
-          history: 4,
         };
         setTabTransitionDir(order[resolved] >= order[prev] ? 'forward' : 'backward');
       }
@@ -89,9 +50,6 @@ export function useAppearance({ notify }: UseAppearanceOptions) {
       const desk = w >= 1024 && !mobileLand;
       setIsMobileLandscape(mobileLand);
       setIsDesktop(desk);
-      if (mobileLand) {
-        setActiveTab((prev) => (prev === 'player' ? 'playlists' : prev));
-      }
     };
 
     updateViewportMode();
@@ -101,76 +59,16 @@ export function useAppearance({ notify }: UseAppearanceOptions) {
       window.removeEventListener('resize', updateViewportMode);
       window.removeEventListener('orientationchange', updateViewportMode);
     };
-  }, [setActiveTab]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEYS.SPLIT_PCT, String(leftSplitPct));
-    } catch {
-      // ignore
-    }
-  }, [leftSplitPct]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEYS.BTN_SCALE, rightBtnScale);
-    } catch {
-      // ignore
-    }
-  }, [rightBtnScale]);
-
-  const handleStartDragSplit = useCallback((clientX: number) => {
-    isDraggingSplitRef.current = true;
-    const onMove = (x: number) => {
-      if (!isDraggingSplitRef.current || !splitContainerRef.current) return;
-      const rect = splitContainerRef.current.getBoundingClientRect();
-      if (rect.width <= 0) return;
-      const rawPct = ((x - rect.left) / rect.width) * 100;
-      const clamped = Math.round(Math.min(58, Math.max(30, rawPct)));
-      setLeftSplitPct(clamped);
-    };
-    const handleMouseMove = (e: MouseEvent) => onMove(e.clientX);
-    const handleTouchMove = (e: TouchEvent) => {
-      if (e.touches[0]) onMove(e.touches[0].clientX);
-    };
-    const handleEnd = () => {
-      isDraggingSplitRef.current = false;
-      window.removeEventListener('mousemove', handleMouseMove);
-      window.removeEventListener('mouseup', handleEnd);
-      window.removeEventListener('touchmove', handleTouchMove);
-      window.removeEventListener('touchend', handleEnd);
-    };
-    onMove(clientX);
-    window.addEventListener('mousemove', handleMouseMove);
-    window.addEventListener('mouseup', handleEnd);
-    window.addEventListener('touchmove', handleTouchMove, { passive: true });
-    window.addEventListener('touchend', handleEnd);
   }, []);
 
   const isSplitLayout = isMobileLandscape || isDesktop;
-  const rightActiveTab: ActiveTab =
-    activeTab === 'player' ? (isMobileLandscape ? 'playlists' : 'queue') : activeTab;
+  const rightActiveTab: Exclude<ActiveTab, 'player'> =
+    activeTab === 'channels' ? 'channels' : 'library';
 
-  const rActionBtnClass =
-    rightBtnScale === 'sm'
-      ? 'min-h-[30px] px-2 text-[11px] rounded-lg'
-      : rightBtnScale === 'lg'
-      ? 'min-h-[42px] px-3.5 text-xs sm:text-sm rounded-xl'
-      : 'min-h-[36px] px-2.5 text-xs rounded-xl';
-
-  const rIconBtnClass =
-    rightBtnScale === 'sm'
-      ? 'min-h-[30px] min-w-[30px] rounded-md'
-      : rightBtnScale === 'lg'
-      ? 'min-h-[44px] min-w-[42px] rounded-xl'
-      : 'min-h-[36px] min-w-[36px] rounded-lg';
-
-  const rRowArtworkClass =
-    rightBtnScale === 'sm'
-      ? 'w-9 h-9 rounded-lg'
-      : rightBtnScale === 'lg'
-      ? 'w-12 h-12 rounded-xl'
-      : 'w-10 h-10 rounded-xl';
+  // Standard 44px minimum touch target classes recommended by Apple & Google
+  const rActionBtnClass = 'min-h-[44px] px-3.5 text-xs sm:text-sm rounded-xl';
+  const rIconBtnClass = 'min-h-[44px] min-w-[44px] rounded-xl';
+  const rRowArtworkClass = 'w-11 h-11 rounded-xl';
 
   // Theme Mode & System Dark Preference
   const [themeMode, setThemeMode] = usePersistedState<ThemeMode>(
@@ -200,92 +98,16 @@ export function useAppearance({ notify }: UseAppearanceOptions) {
     return () => mql.removeEventListener('change', handleChange);
   }, []);
 
-  // Automatic System-Time Nocturnal Dimmer & Pure OLED Settings
-  const [nightDim, setNightDim] = useState<NightDimSettings>(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEYS.NIGHT_DIM);
-      if (saved) {
-        const parsed = JSON.parse(saved) as Partial<NightDimSettings>;
-        return {
-          mode:
-            parsed.mode === 'auto' || parsed.mode === 'forced' || parsed.mode === 'off'
-              ? parsed.mode
-              : 'auto',
-          startHour:
-            typeof parsed.startHour === 'number' && parsed.startHour >= 0 && parsed.startHour <= 23
-              ? parsed.startHour
-              : 20,
-          endHour:
-            typeof parsed.endHour === 'number' && parsed.endHour >= 0 && parsed.endHour <= 23
-              ? parsed.endHour
-              : 7,
-          dimLevelPct:
-            typeof parsed.dimLevelPct === 'number'
-              ? Math.min(75, Math.max(15, parsed.dimLevelPct))
-              : 40,
-          pureOledBlack: typeof parsed.pureOledBlack === 'boolean' ? parsed.pureOledBlack : true,
-        };
-      }
-    } catch {
-      // fallback
-    }
-    return {
-      mode: 'auto',
-      startHour: 20,
-      endHour: 7,
-      dimLevelPct: 40,
-      pureOledBlack: true,
-    };
-  });
-
-  const [systemClock, setSystemClock] = useState<{ hour: number; formatted: string }>(() => {
-    const now = new Date();
-    return {
-      hour: now.getHours(),
-      formatted: now.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }),
-    };
-  });
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEYS.NIGHT_DIM, JSON.stringify(nightDim));
-    } catch {
-      // ignore
-    }
-  }, [nightDim]);
-
-  useEffect(() => {
-    const syncClock = () => {
-      const now = new Date();
-      setSystemClock({
-        hour: now.getHours(),
-        formatted: now.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }),
-      });
-    };
-    syncClock();
-    const interval = setInterval(syncClock, 15000);
-    window.addEventListener('focus', syncClock);
-    document.addEventListener('visibilitychange', syncClock);
-    return () => {
-      clearInterval(interval);
-      window.removeEventListener('focus', syncClock);
-      document.removeEventListener('visibilitychange', syncClock);
-    };
-  }, []);
-
-  const themeState = useMemo(
-    () => computeEffectiveThemeState(themeMode, systemPrefersDark, nightDim, systemClock.hour),
-    [themeMode, systemPrefersDark, nightDim, systemClock.hour]
-  );
+  const isDarkTheme = themeMode === 'dark' || (themeMode === 'system' && systemPrefersDark);
 
   useEffect(() => {
     if (typeof document === 'undefined') return;
-    document.documentElement.classList.toggle('dark', themeState.isDarkTheme);
+    document.documentElement.classList.toggle('dark', isDarkTheme);
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
-      metaTheme.setAttribute('content', themeState.themeColorHex);
+      metaTheme.setAttribute('content', isDarkTheme ? '#090A0F' : '#F8FAFC');
     }
-  }, [themeState.isDarkTheme, themeState.themeColorHex]);
+  }, [isDarkTheme]);
 
   // Real-time network connectivity state monitoring navigator.onLine
   const [isOnline, setIsOnline] = useState<boolean>(() => {
@@ -315,29 +137,17 @@ export function useAppearance({ notify }: UseAppearanceOptions) {
     isMobileLandscape,
     isDesktop,
     isSplitLayout,
-    leftSplitPct,
-    setLeftSplitPct,
-    splitContainerRef,
-    handleStartDragSplit,
     activeTab,
     setActiveTab,
     rightActiveTab,
     tabTransitionClass,
-    rightBtnScale,
-    setRightBtnScale,
     rActionBtnClass,
     rIconBtnClass,
     rRowArtworkClass,
     themeMode,
     setThemeMode,
     systemPrefersDark,
-    nightDim,
-    setNightDim,
-    systemClock,
-    isDarkTheme: themeState.isDarkTheme,
-    isScheduledNightNow: themeState.isScheduledNightNow,
-    isNightDimActive: themeState.isNightDimActive,
-    isPureOledActive: themeState.isPureOledActive,
+    isDarkTheme,
     isOnline,
   };
 }
