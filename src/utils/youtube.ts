@@ -42,13 +42,14 @@ export async function resolveYouTubeTrack(urlOrId: string): Promise<Track> {
     channelId: data.channelId,
     durationSeconds: data.durationSeconds || 240,
     thumbnailUrl: data.thumbnailUrl,
-    audioStreamUrl: data.audioStreamUrl || `/api/youtube/stream?id=${data.videoId}&duration=${data.durationSeconds || 240}`,
     addedAt: Date.now(),
   };
 }
 
 export async function resolveYouTubeChannelFeed(queryOrUrl: string): Promise<SubscribedChannel> {
-  const response = await fetch(`/api/youtube/channel/feed?query=${encodeURIComponent(queryOrUrl.trim())}`);
+  const response = await fetch(
+    `/api/youtube/channel/feed?query=${encodeURIComponent(queryOrUrl.trim())}`
+  );
   if (!response.ok) {
     const errData = await response.json().catch(() => ({}));
     throw new Error(errData.error || 'No se pudo encontrar el canal de YouTube');
@@ -65,7 +66,6 @@ export const INITIAL_SUGGESTED_TRACKS: Track[] = [
     channelId: 'UCOxqgCwgOqC2lMqC5PYz_Dg',
     durationSeconds: 3600,
     thumbnailUrl: 'https://i.ytimg.com/vi/AodSJJ-ZvuI/hqdefault.jpg',
-    audioStreamUrl: '/api/youtube/stream?id=AodSJJ-ZvuI&duration=3600',
     addedAt: Date.now() - 1800 * 1000,
   },
   {
@@ -76,18 +76,17 @@ export const INITIAL_SUGGESTED_TRACKS: Track[] = [
     channelId: 'UCOxqgCwgOqC2lMqC5PYz_Dg',
     durationSeconds: 3600,
     thumbnailUrl: 'https://i.ytimg.com/vi/34GOO-dOZNU/hqdefault.jpg',
-    audioStreamUrl: '/api/youtube/stream?id=34GOO-dOZNU&duration=3600',
     addedAt: Date.now() - 3600 * 1000,
   },
   {
     videoId: 'q0fBw_zgcCk',
     url: 'https://www.youtube.com/watch?v=q0fBw_zgcCk',
-    title: 'Days are getting shorter, jackets are getting thicker, and Essentials Winter 2026 drops December 1❄️',
+    title:
+      'Days are getting shorter, jackets are getting thicker, and Essentials Winter 2026 drops December 1❄️',
     author: 'Chillhop Music',
     channelId: 'UCOxqgCwgOqC2lMqC5PYz_Dg',
     durationSeconds: 60,
     thumbnailUrl: 'https://i.ytimg.com/vi/q0fBw_zgcCk/hqdefault.jpg',
-    audioStreamUrl: '/api/youtube/stream?id=q0fBw_zgcCk&duration=60',
     addedAt: Date.now() - 7200 * 1000,
   },
   {
@@ -98,7 +97,6 @@ export const INITIAL_SUGGESTED_TRACKS: Track[] = [
     channelId: 'UCSJ4gkVC6NrvII8umztf0Ow',
     durationSeconds: 360,
     thumbnailUrl: 'https://i.ytimg.com/vi/jfKfPfyJRdk/hqdefault.jpg',
-    audioStreamUrl: '/api/youtube/stream?id=jfKfPfyJRdk&duration=360',
     addedAt: Date.now() - 10800 * 1000,
   },
 ];
@@ -121,20 +119,19 @@ export const INITIAL_SUBSCRIBED_CHANNELS: SubscribedChannel[] = [
         channelName: 'Chillhop Music',
         durationSeconds: 3600,
         thumbnailUrl: 'https://i.ytimg.com/vi/AodSJJ-ZvuI/hqdefault.jpg',
-        audioStreamUrl: '/api/youtube/stream?id=AodSJJ-ZvuI&duration=3600',
         addedAt: Date.now() - 1800 * 1000,
         publishedAt: Date.now() - 1800 * 1000,
       },
       {
         videoId: 'q0fBw_zgcCk',
         url: 'https://www.youtube.com/watch?v=q0fBw_zgcCk',
-        title: 'Days are getting shorter, jackets are getting thicker, and Essentials Winter 2026 drops December 1❄️',
+        title:
+          'Days are getting shorter, jackets are getting thicker, and Essentials Winter 2026 drops December 1❄️',
         author: 'Chillhop Music',
         channelId: 'UCOxqgCwgOqC2lMqC5PYz_Dg',
         channelName: 'Chillhop Music',
         durationSeconds: 60,
         thumbnailUrl: 'https://i.ytimg.com/vi/q0fBw_zgcCk/hqdefault.jpg',
-        audioStreamUrl: '/api/youtube/stream?id=q0fBw_zgcCk&duration=60',
         addedAt: Date.now() - 3200 * 1000,
         publishedAt: Date.now() - 3200 * 1000,
       },
@@ -147,7 +144,6 @@ export const INITIAL_SUBSCRIBED_CHANNELS: SubscribedChannel[] = [
         channelName: 'Chillhop Music',
         durationSeconds: 3600,
         thumbnailUrl: 'https://i.ytimg.com/vi/34GOO-dOZNU/hqdefault.jpg',
-        audioStreamUrl: '/api/youtube/stream?id=34GOO-dOZNU&duration=3600',
         addedAt: Date.now() - 86400 * 1000 * 2,
         publishedAt: Date.now() - 86400 * 1000 * 2,
       },
@@ -170,7 +166,6 @@ export const INITIAL_SUBSCRIBED_CHANNELS: SubscribedChannel[] = [
         channelName: 'Lofi Girl',
         durationSeconds: 360,
         thumbnailUrl: 'https://i.ytimg.com/vi/jfKfPfyJRdk/hqdefault.jpg',
-        audioStreamUrl: '/api/youtube/stream?id=jfKfPfyJRdk&duration=360',
         addedAt: Date.now() - 5400 * 1000,
         publishedAt: Date.now() - 5400 * 1000,
       },
@@ -183,7 +178,6 @@ export const INITIAL_SUBSCRIBED_CHANNELS: SubscribedChannel[] = [
         channelName: 'Lofi Girl',
         durationSeconds: 390,
         thumbnailUrl: 'https://i.ytimg.com/vi/4xDzrJKXOOY/hqdefault.jpg',
-        audioStreamUrl: '/api/youtube/stream?id=4xDzrJKXOOY&duration=390',
         addedAt: Date.now() - 86400 * 1000 * 2,
         publishedAt: Date.now() - 86400 * 1000 * 2,
       },

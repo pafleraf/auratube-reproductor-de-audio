@@ -1,28 +1,15 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  CheckCheck,
-  FolderPlus,
-  History,
-  ListMusic,
-  Radio,
-  Trash2,
-} from 'lucide-react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Playlist, Track } from './types';
-import { extractYouTubeIdClient, resolveYouTubeTrack } from './utils/youtube';
-import { parseLocalVgmFile } from './utils/vgmParser';
-import { filterQueueTracks } from './domain/library';
 import { useAppearance } from './hooks/useAppearance';
 import { useLibrary } from './hooks/useLibrary';
 import { usePlaybackEngine } from './hooks/usePlaybackEngine';
+import { useMediaImporter } from './hooks/useMediaImporter';
 import { YouTubeAudioBridge } from './components/YouTubeAudioBridge';
 import { AddToPlaylistModal } from './components/AddToPlaylistModal';
 import { SettingsModal } from './components/SettingsModal';
 import { AppHeader } from './components/AppHeader';
 import { PlayerStage } from './components/PlayerStage';
-import { QueuePanel } from './components/QueuePanel';
-import { ChannelsPanel } from './components/ChannelsPanel';
-import { PlaylistsPanel } from './components/PlaylistsPanel';
-import { HistoryPanel } from './components/HistoryPanel';
+import { LibraryWorkspace } from './components/LibraryWorkspace';
 import { BottomNavigation } from './components/BottomNavigation';
 
 export default function App() {
@@ -40,20 +27,13 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [feedbackMsg]);
 
-  // URL / Local VGM Popover & Modal UI states
-  const [urlInput, setUrlInput] = useState('');
-  const [showUrlPopover, setShowUrlPopover] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
-  const [isResolving, setIsResolving] = useState(false);
-  const [isParsingVgm, setIsParsingVgm] = useState(false);
-  const [queueSearch, setQueueSearch] = useState('');
-  const [selectedVideoKey, setSelectedVideoKey] = useState<string | null>(null);
   const [modalTrackForPlaylist, setModalTrackForPlaylist] = useState<Track | null>(null);
 
   // 1. Deep Appearance & Workspace Layout Module
   const appearance = useAppearance({ notify });
 
-  // 2. Deep Library & Persistence Module
+  // 2. Deep Library & Persistence Module (Queue, Playlists, Channels, History & Ref-Batched 90-Day Listening Stats)
   const library = useLibrary({ notify });
 
   // 3. Deep Unified Playback Engine Module (YouTube + Local VGM + Compressor + Sleep Timer + MediaSession)
@@ -67,6 +47,17 @@ export default function App() {
     recordHistory: library.recordHistory,
     saveTrackPosition: library.saveTrackPosition,
     incrementDailyListening: library.incrementDailyListening,
+    flushDailyListening: library.flushDailyListening,
+    notify,
+  });
+
+  // 4. YouTube URL & Local VGM/VGZ Importer Module
+  const importer = useMediaImporter({
+    prependTracksAndSelect: library.prependTracksAndSelect,
+    appendTracks: library.appendTracks,
+    enqueueSingleTrack: library.enqueueSingleTrack,
+    startPlaybackForTrack: playback.startPlaybackForTrack,
+    setActiveTab: appearance.setActiveTab,
     notify,
   });
 
@@ -113,96 +104,6 @@ export default function App() {
       }
     },
     [library, playback]
-  );
-
-  const handleAddUrl = useCallback(
-    async (mode: 'play' | 'queue' = 'play', explicitUrl?: string) => {
-      const raw = (explicitUrl ?? urlInput).trim();
-      if (!raw) {
-        notify('Pega un enlace de YouTube válido primero', 'error');
-        return;
-      }
-
-      const extractedId = extractYouTubeIdClient(raw);
-      if (!extractedId) {
-        notify('Formato no reconocido. Usa un enlace de youtube.com o youtu.be', 'error');
-        return;
-      }
-
-      setIsResolving(true);
-      try {
-        const resolvedTrack = await resolveYouTubeTrack(raw);
-        setUrlInput('');
-        setShowUrlPopover(false);
-
-        if (mode === 'play') {
-          library.prependTracksAndSelect([resolvedTrack]);
-          appearance.setActiveTab('player');
-          playback.startPlaybackForTrack(resolvedTrack, true, 0);
-          notify(`Reproduciendo audio: ${resolvedTrack.title}`);
-        } else {
-          library.enqueueSingleTrack(resolvedTrack, 'La pista ya está en la cola de reproducción');
-        }
-      } catch (err) {
-        notify(err instanceof Error ? err.message : 'Error al extraer el audio', 'error');
-      } finally {
-        setIsResolving(false);
-      }
-    },
-    [urlInput, library, appearance, playback, notify]
-  );
-
-  const handleImportVgmFiles = useCallback(
-    async (fileList: FileList | File[], mode: 'play' | 'queue' = 'play') => {
-      const files = Array.from(fileList).filter((f) => /\.(vgm|vgz)$/i.test(f.name));
-      if (files.length === 0) {
-        notify('Selecciona archivos válidos con extensión .vgm o .vgz', 'error');
-        return;
-      }
-
-      setIsParsingVgm(true);
-      try {
-        const parsedTracks: Track[] = [];
-        for (const file of files) {
-          parsedTracks.push(await parseLocalVgmFile(file));
-        }
-
-        if (parsedTracks.length === 0) return;
-        setShowUrlPopover(false);
-
-        const firstTrack = parsedTracks[0];
-        if (mode === 'play') {
-          library.prependTracksAndSelect(parsedTracks);
-          playback.startPlaybackForTrack(firstTrack, true, 0);
-          const chipSummary = firstTrack.vgmMetadata?.chips.join(' + ') || 'VGM';
-          notify(
-            parsedTracks.length === 1
-              ? `VGM cargado: ${firstTrack.title} (${chipSummary})`
-              : `${parsedTracks.length} pistas VGM/VGZ cargadas (reproduciendo ${firstTrack.title})`
-          );
-        } else {
-          library.appendTracks(parsedTracks, true);
-          notify(
-            parsedTracks.length === 1
-              ? `Añadido a la cola VGM: ${firstTrack.title}`
-              : `${parsedTracks.length} archivos VGM/VGZ añadidos a la cola`
-          );
-        }
-      } catch (err) {
-        notify(
-          err instanceof Error ? err.message : 'Error al procesar el archivo VGM/VGZ',
-          'error'
-        );
-      } finally {
-        setIsParsingVgm(false);
-      }
-    },
-    [library, playback, notify]
-  );
-
-  const filteredQueue = useMemo(
-    () => filterQueueTracks(library.queue, queueSearch),
-    [library.queue, queueSearch]
   );
 
   const {
@@ -269,13 +170,14 @@ export default function App() {
         />
       )}
 
-      {/* Adapter 2 & Background Carrier: Native HTML5 Audio Element */}
+      {/* Adapter 2 & Background MediaSession Carrier: Native HTML5 Audio Element */}
       <audio
         ref={playback.audioRef}
         preload="auto"
+        loop={!library.currentTrack?.isLocalVgm}
         onPlaying={playback.clearBuffering}
         onCanPlay={playback.clearBuffering}
-        onError={playback.clearBuffering}
+        onError={playback.handleAudioError}
         onLoadedMetadata={playback.handleAudioLoadedMetadata}
         onTimeUpdate={playback.handleAudioTimeUpdate}
         onEnded={playback.handleAudioEnded}
@@ -287,20 +189,20 @@ export default function App() {
         isPlaying={playback.isPlaying}
         isOnline={isOnline}
         isNightDimActive={isNightDimActive}
-        urlInput={urlInput}
-        showUrlPopover={showUrlPopover}
-        isResolving={isResolving}
-        isParsingVgm={isParsingVgm}
+        urlInput={importer.urlInput}
+        showUrlPopover={importer.showUrlPopover}
+        isResolving={importer.isResolving}
+        isParsingVgm={importer.isParsingVgm}
         feedbackMsg={feedbackMsg}
         onSelectBrand={() => setActiveTab('player')}
         onOpenSettings={() => setShowSettingsModal(true)}
-        onToggleUrlPopover={() => setShowUrlPopover((prev) => !prev)}
-        onCloseUrlPopover={() => setShowUrlPopover(false)}
-        onChangeUrlInput={setUrlInput}
-        onSubmitUrl={() => handleAddUrl('play')}
-        onImportVgmFiles={handleImportVgmFiles}
+        onToggleUrlPopover={() => importer.setShowUrlPopover((prev) => !prev)}
+        onCloseUrlPopover={() => importer.setShowUrlPopover(false)}
+        onChangeUrlInput={importer.setUrlInput}
+        onSubmitUrl={() => importer.handleAddUrl('play')}
+        onImportVgmFiles={importer.handleImportVgmFiles}
         onOpenQueueForVgmDrop={() => {
-          setShowUrlPopover(false);
+          importer.setShowUrlPopover(false);
           setActiveTab('queue');
           notify('Arrastra tus archivos .vgm o .vgz directamente sobre la Cola');
         }}
@@ -380,216 +282,61 @@ export default function App() {
         )}
 
         {/* RIGHT COLUMN: WORKSPACE TABS (QUEUE / CHANNELS / PLAYLISTS / HISTORY) */}
-        <section
-          className={`flex-1 min-w-0 h-full min-h-0 flex flex-col bg-white dark:bg-[#12151E] border border-slate-200/90 dark:border-white/[0.07] shadow-sm dark:shadow-none rounded-2xl overflow-hidden transition-colors duration-300 ${
-            !isSplitLayout && activeTab === 'player' ? 'hidden' : 'flex'
-          }`}
-        >
-          {/* Right Panel Sub-Header */}
-          <div
-            className={`${
-              isMobileLandscape ? 'px-2.5 py-1.5' : 'px-3 sm:px-5 py-2'
-            } w-full min-w-0 border-b border-slate-200 dark:border-white/[0.07] flex items-center justify-between gap-2 shrink-0 overflow-hidden`}
-          >
-            <div
-              key={`header-${rightActiveTab}`}
-              className={`flex items-center gap-2 min-w-0 ${tabTransitionClass}`}
-            >
-              {rightActiveTab === 'queue' && (
-                <>
-                  <ListMusic className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
-                  <h2 className="text-xs sm:text-sm font-semibold font-display text-slate-900 dark:text-white truncate">
-                    Cola de reproducción
-                  </h2>
-                  <span className="text-[11px] font-mono-tabular text-slate-500 dark:text-slate-400">
-                    (
-                    {queueSearch.trim()
-                      ? `${filteredQueue.length}/${library.queue.length}`
-                      : library.queue.length}
-                    )
-                  </span>
-                </>
-              )}
-              {rightActiveTab === 'channels' && (
-                <>
-                  <Radio className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
-                  <h2 className="text-xs sm:text-sm font-semibold font-display text-slate-900 dark:text-white truncate">
-                    Canales suscritos
-                  </h2>
-                  <span className="text-[11px] font-mono-tabular text-slate-500 dark:text-slate-400">
-                    ({library.displayedChannelEpisodes.length})
-                  </span>
-                </>
-              )}
-              {rightActiveTab === 'playlists' && (
-                <>
-                  <FolderPlus className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
-                  <h2 className="text-xs sm:text-sm font-semibold font-display text-slate-900 dark:text-white truncate">
-                    Listas de reproducción
-                  </h2>
-                  <span className="text-[11px] font-mono-tabular text-slate-500 dark:text-slate-400">
-                    ({library.playlists.length})
-                  </span>
-                </>
-              )}
-              {rightActiveTab === 'history' && (
-                <>
-                  <History className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
-                  <h2 className="text-xs sm:text-sm font-semibold font-display text-slate-900 dark:text-white truncate">
-                    Historial de escucha
-                  </h2>
-                  <span className="text-[11px] font-mono-tabular text-slate-500 dark:text-slate-400">
-                    ({library.history.length})
-                  </span>
-                </>
-              )}
-            </div>
-
-            <div className="flex items-center gap-1 shrink-0">
-              {rightActiveTab === 'queue' && library.queue.length > 0 && (
-                <button
-                  onClick={() => library.saveQueueAsPlaylist(() => setActiveTab('playlists'))}
-                  className={`${rActionBtnClass} bg-slate-50 dark:bg-[#090A0F] border border-slate-200 dark:border-white/10 hover:border-amber-500/40 font-medium text-slate-700 dark:text-slate-200 flex items-center justify-center gap-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer`}
-                  title="Guardar cola actual como lista"
-                  aria-label="Guardar cola actual como lista"
-                >
-                  <FolderPlus className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
-                  <span className="hidden md:inline">Guardar</span>
-                </button>
-              )}
-
-              {rightActiveTab === 'channels' && library.newCountByChannel.total > 0 && (
-                <button
-                  onClick={library.markAllEpisodesAsSeen}
-                  className={`${rActionBtnClass} bg-slate-50 dark:bg-[#090A0F] border border-slate-200 dark:border-white/10 hover:border-amber-500/40 font-medium text-amber-600 dark:text-amber-400 flex items-center justify-center gap-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer`}
-                  title="Marcar todos los episodios nuevos como vistos"
-                  aria-label="Marcar todos los episodios nuevos como vistos"
-                >
-                  <CheckCheck className="w-3.5 h-3.5 shrink-0" />
-                  <span className="hidden md:inline">Vistos</span>
-                </button>
-              )}
-
-              {rightActiveTab === 'history' && library.history.length > 0 && (
-                <button
-                  onClick={library.clearHistory}
-                  title="Limpiar historial"
-                  aria-label="Limpiar historial"
-                  className={`${rActionBtnClass} bg-slate-50 dark:bg-[#090A0F] border border-slate-200 dark:border-white/10 hover:border-red-500/40 font-medium text-slate-700 dark:text-slate-300 hover:text-red-500 dark:hover:text-red-300 flex items-center justify-center gap-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer`}
-                >
-                  <Trash2 className="w-3.5 h-3.5 shrink-0" />
-                  <span className="hidden md:inline">Limpiar</span>
-                </button>
-              )}
-            </div>
-          </div>
-
-          {rightActiveTab === 'queue' && (
-            <QueuePanel
-              queue={library.queue}
-              filteredQueue={filteredQueue}
-              currentIndex={library.currentIndex}
-              isPlaying={playback.isPlaying}
-              savedPositions={library.savedPositions}
-              queueSearch={queueSearch}
-              selectedVideoKey={selectedVideoKey}
-              newlyQueuedVideoId={library.newlyQueuedVideoId}
-              queueListRef={library.queueListRef}
-              isMobileLandscape={isMobileLandscape}
-              rightBtnScale={rightBtnScale}
-              rIconBtnClass={rIconBtnClass}
-              rRowArtworkClass={rRowArtworkClass}
-              tabTransitionClass={tabTransitionClass}
-              onChangeQueueSearch={setQueueSearch}
-              onSelectVideoKey={setSelectedVideoKey}
-              onPlayTrackAtIndex={(idx) => playback.playTrackAtIndex(idx, true)}
-              onReorderQueueTrack={library.reorderQueueTrack}
-              onRemoveQueueTrack={handleRemoveQueueTrack}
-              onOpenAddToPlaylist={setModalTrackForPlaylist}
-              onDropVgmFiles={(files) => handleImportVgmFiles(files, 'queue')}
-            />
-          )}
-
-          {rightActiveTab === 'channels' && (
-            <ChannelsPanel
-              subscriptions={library.subscriptions}
-              selectedChannelFilter={library.selectedChannelFilter}
-              displayedChannelEpisodes={library.displayedChannelEpisodes}
-              newCountByChannel={library.newCountByChannel}
-              isEpisodeNew={library.isEpisodeNew}
-              currentTrack={library.currentTrack}
-              isPlaying={playback.isPlaying}
-              isSubscribingChannel={library.isSubscribingChannel}
-              isRefreshingFeed={library.isRefreshingFeed}
-              selectedVideoKey={selectedVideoKey}
-              isMobileLandscape={isMobileLandscape}
-              rightBtnScale={rightBtnScale}
-              rActionBtnClass={rActionBtnClass}
-              rIconBtnClass={rIconBtnClass}
-              rRowArtworkClass={rRowArtworkClass}
-              tabTransitionClass={tabTransitionClass}
-              onSelectChannelFilter={library.setSelectedChannelFilter}
-              onSubscribeByQuery={library.subscribeByQuery}
-              onRefreshChannelsFeed={library.refreshChannelsFeed}
-              onUnsubscribeChannel={library.unsubscribeChannel}
-              onSelectVideoKey={setSelectedVideoKey}
-              onPlayEpisode={(ep) => playSpecificTrack(ep, 0)}
-              onReorderChannelEpisode={library.reorderChannelEpisode}
-              onEnqueueEpisode={(ep) =>
-                library.enqueueSingleTrack(ep, 'El episodio ya está en la cola')
-              }
-              onOpenAddToPlaylist={setModalTrackForPlaylist}
-              onDeleteChannelEpisode={library.deleteChannelEpisode}
-            />
-          )}
-
-          {rightActiveTab === 'playlists' && (
-            <PlaylistsPanel
-              playlists={library.playlists}
-              activePlaylist={library.activePlaylist}
-              currentTrack={library.currentTrack}
-              selectedVideoKey={selectedVideoKey}
-              isMobileLandscape={isMobileLandscape}
-              rightBtnScale={rightBtnScale}
-              rActionBtnClass={rActionBtnClass}
-              rIconBtnClass={rIconBtnClass}
-              rRowArtworkClass={rRowArtworkClass}
-              tabTransitionClass={tabTransitionClass}
-              onSelectPlaylist={library.setSelectedPlaylistId}
-              onCreatePlaylist={library.createPlaylist}
-              onAddTrackToPlaylist={library.addTrackToPlaylist}
-              onPlayEntirePlaylist={handlePlayEntirePlaylist}
-              onDeletePlaylist={library.deletePlaylist}
-              onReorderPlaylistTrack={library.reorderPlaylistTrack}
-              onRemoveTrackFromPlaylist={library.removeTrackFromPlaylist}
-              onEnqueueTrack={(track) => library.enqueueSingleTrack(track)}
-              onSelectVideoKey={setSelectedVideoKey}
-            />
-          )}
-
-          {rightActiveTab === 'history' && (
-            <HistoryPanel
-              history={library.history}
-              savedPositions={library.savedPositions}
-              dailyListeningSeconds={library.dailyListeningSeconds}
-              selectedVideoKey={selectedVideoKey}
-              isMobileLandscape={isMobileLandscape}
-              rightBtnScale={rightBtnScale}
-              rIconBtnClass={rIconBtnClass}
-              rRowArtworkClass={rRowArtworkClass}
-              tabTransitionClass={tabTransitionClass}
-              onSelectVideoKey={setSelectedVideoKey}
-              onPlayHistoryTrack={(track, resumeSec) => {
-                playSpecificTrack(track, resumeSec);
-                if (!isSplitLayout) setActiveTab('player');
-              }}
-              onReorderHistoryByIds={library.reorderHistoryByIds}
-              onEnqueueTrack={(track) => library.enqueueSingleTrack(track)}
-              onOpenAddToPlaylist={setModalTrackForPlaylist}
-              onDeleteHistoryItem={library.deleteHistoryItem}
-            />
-          )}
-        </section>
+        <LibraryWorkspace
+          activeTab={activeTab}
+          rightActiveTab={rightActiveTab}
+          isSplitLayout={isSplitLayout}
+          isMobileLandscape={isMobileLandscape}
+          rightBtnScale={rightBtnScale}
+          rActionBtnClass={rActionBtnClass}
+          rIconBtnClass={rIconBtnClass}
+          rRowArtworkClass={rRowArtworkClass}
+          tabTransitionClass={tabTransitionClass}
+          queue={library.queue}
+          currentIndex={library.currentIndex}
+          currentTrack={library.currentTrack}
+          isPlaying={playback.isPlaying}
+          savedPositions={library.savedPositions}
+          newlyQueuedVideoId={library.newlyQueuedVideoId}
+          queueListRef={library.queueListRef}
+          subscriptions={library.subscriptions}
+          selectedChannelFilter={library.selectedChannelFilter}
+          displayedChannelEpisodes={library.displayedChannelEpisodes}
+          newCountByChannel={library.newCountByChannel}
+          isEpisodeNew={library.isEpisodeNew}
+          isSubscribingChannel={library.isSubscribingChannel}
+          isRefreshingFeed={library.isRefreshingFeed}
+          playlists={library.playlists}
+          activePlaylist={library.activePlaylist}
+          history={library.history}
+          dailyListeningSeconds={library.dailyListeningSeconds}
+          onSelectTab={setActiveTab}
+          onPlayTrackAtIndex={(idx) => playback.playTrackAtIndex(idx, true)}
+          onReorderQueueTrack={library.reorderQueueTrack}
+          onRemoveQueueTrack={handleRemoveQueueTrack}
+          onSaveQueueAsPlaylist={library.saveQueueAsPlaylist}
+          onDropVgmFiles={(files) => importer.handleImportVgmFiles(files, 'queue')}
+          onSelectChannelFilter={library.setSelectedChannelFilter}
+          onSubscribeByQuery={library.subscribeByQuery}
+          onRefreshChannelsFeed={library.refreshChannelsFeed}
+          onUnsubscribeChannel={library.unsubscribeChannel}
+          onMarkAllEpisodesAsSeen={library.markAllEpisodesAsSeen}
+          onPlaySpecificTrack={playSpecificTrack}
+          onReorderChannelEpisode={library.reorderChannelEpisode}
+          onEnqueueSingleTrack={library.enqueueSingleTrack}
+          onDeleteChannelEpisode={library.deleteChannelEpisode}
+          onSelectPlaylist={library.setSelectedPlaylistId}
+          onCreatePlaylist={library.createPlaylist}
+          onAddTrackToPlaylist={library.addTrackToPlaylist}
+          onPlayEntirePlaylist={handlePlayEntirePlaylist}
+          onDeletePlaylist={library.deletePlaylist}
+          onReorderPlaylistTrack={library.reorderPlaylistTrack}
+          onRemoveTrackFromPlaylist={library.removeTrackFromPlaylist}
+          onReorderHistoryByIds={library.reorderHistoryByIds}
+          onDeleteHistoryItem={library.deleteHistoryItem}
+          onClearHistory={library.clearHistory}
+          onOpenAddToPlaylist={setModalTrackForPlaylist}
+        />
       </main>
 
       {/* Collapsible Desktop Mini-Player, Mobile Mini-Player & Bottom Navigation */}

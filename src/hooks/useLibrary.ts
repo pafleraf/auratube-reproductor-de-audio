@@ -1,60 +1,28 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ChannelEpisode, HistoryItem, Playlist, SubscribedChannel, Track } from '../types';
-import {
-  INITIAL_SUBSCRIBED_CHANNELS,
-  INITIAL_SUGGESTED_TRACKS,
-  resolveYouTubeChannelFeed,
-} from '../utils/youtube';
-import {
-  buildInitialDailyListeningSeconds,
-  getLocalDateKey,
-} from '../components/ListeningHistoryChart';
+import { useCallback, useRef, useState } from 'react';
+import { Playlist, Track } from '../types';
+import { INITIAL_SUGGESTED_TRACKS } from '../utils/youtube';
 import { STORAGE_KEYS } from '../domain/storageKeys';
 import {
   AuraTubeLibraryBackup,
   addTrackToPlaylistEntry,
   appendTracksToQueue,
   applyLibraryBackupToState,
-  countNewEpisodes,
   createPlaylistEntry,
-  getDisplayedChannelEpisodes,
-  isEpisodeUnseen,
-  markChannelEpisodesSeen,
   prependTracksToQueue,
-  recordTrackInHistory,
   removeTrackFromQueue,
-  reorderHistoryItems,
   reorderPlaylistTracks,
   reorderQueue,
 } from '../domain/library';
 import { usePersistedState } from './usePersistedState';
+import { useChannelSubscriptions } from './library/useChannelSubscriptions';
+import { useListeningStats } from './library/useListeningStats';
 
 interface UseLibraryOptions {
   notify: (text: string, type?: 'info' | 'error') => void;
 }
 
 export function useLibrary({ notify }: UseLibraryOptions) {
-  // Last connection timestamp (captured from previous session before updating)
-  const [lastConnectionAt, setLastConnectionAt] = useState<number>(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEYS.LAST_CONNECTION);
-      const parsed = saved ? parseInt(saved, 10) : 0;
-      if (parsed > 0) return parsed;
-    } catch {
-      // fallback
-    }
-    return Date.now() - 12 * 3600 * 1000;
-  });
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEYS.LAST_CONNECTION, String(Date.now()));
-    } catch {
-      // ignore
-    }
-  }, []);
-
-  // Persisted Collections
+  // Persisted Queue & Active Index
   const [queue, setQueue] = usePersistedState<Track[]>(
     STORAGE_KEYS.QUEUE,
     INITIAL_SUGGESTED_TRACKS,
@@ -79,6 +47,7 @@ export function useLibrary({ notify }: UseLibraryOptions) {
     }
   );
 
+  // Persisted Custom Playlists
   const [playlists, setPlaylists] = usePersistedState<Playlist[]>(STORAGE_KEYS.PLAYLISTS, () => [
     {
       id: 'pl-default-focus',
@@ -89,58 +58,20 @@ export function useLibrary({ notify }: UseLibraryOptions) {
     },
   ]);
 
-  const [history, setHistory] = usePersistedState<HistoryItem[]>(
-    STORAGE_KEYS.HISTORY,
-    () => [
-      {
-        id: 'hist-initial-1',
-        track: INITIAL_SUGGESTED_TRACKS[0],
-        playedAt: Date.now() - 1800 * 1000,
-        lastPosition: 45,
-      },
-    ],
-    {
-      serialize: (items) => JSON.stringify(items.slice(0, 60)),
-    }
-  );
-
-  const [savedPositions, setSavedPositions] = usePersistedState<Record<string, number>>(
-    STORAGE_KEYS.POSITIONS,
-    {},
-    { debounceMs: 400 }
-  );
-
-  const [dailyListeningSeconds, setDailyListeningSeconds] = usePersistedState<
-    Record<string, number>
-  >(STORAGE_KEYS.DAILY_LISTENING, buildInitialDailyListeningSeconds, {
-    debounceMs: 1000,
-  });
-
-  const [subscriptions, setSubscriptions] = usePersistedState<SubscribedChannel[]>(
-    STORAGE_KEYS.SUBSCRIPTIONS,
-    INITIAL_SUBSCRIBED_CHANNELS,
-    {
-      deserialize: (raw) => {
-        const parsed = JSON.parse(raw);
-        return Array.isArray(parsed) && parsed.length > 0 ? parsed : INITIAL_SUBSCRIBED_CHANNELS;
-      },
-    }
-  );
-
-  const [seenEpisodes, setSeenEpisodes] = usePersistedState<Record<string, boolean>>(
-    STORAGE_KEYS.SEEN_EPISODES,
-    {
-      '5qap5aO4i9A': true,
-      DWcJFNfaw9c: true,
-    }
-  );
-
-  // Workspace selection & channel async states
   const [selectedPlaylistId, setSelectedPlaylistId] = useState<string | null>(null);
-  const [selectedChannelFilter, setSelectedChannelFilter] = useState<string>('all');
-  const [channelEpisodeOrder, setChannelEpisodeOrder] = useState<string[]>([]);
-  const [isSubscribingChannel, setIsSubscribingChannel] = useState(false);
-  const [isRefreshingFeed, setIsRefreshingFeed] = useState(false);
+
+  const currentTrack: Track | undefined = queue[currentIndex] || queue[0];
+  const activePlaylist =
+    playlists.find((p) => p.id === selectedPlaylistId) || playlists[0] || null;
+
+  // Sub-hook 1: Channel Subscriptions & Episode Feed
+  const channels = useChannelSubscriptions({ currentTrack, notify });
+
+  // Sub-hook 2: Listening History, Resume Positions & Ref-Batched 90-Day Daily Listening Stats
+  const stats = useListeningStats({
+    markEpisodeSeen: channels.markEpisodeSeen,
+    notify,
+  });
 
   // Queue slide-in highlight animation
   const queueListRef = useRef<HTMLDivElement | null>(null);
@@ -164,78 +95,6 @@ export function useLibrary({ notify }: UseLibraryOptions) {
       setNewlyQueuedVideoId((prev) => (prev === videoId ? null : prev));
     }, 1400);
   }, []);
-
-  const currentTrack: Track | undefined = queue[currentIndex] || queue[0];
-
-  const activePlaylist =
-    playlists.find((p) => p.id === selectedPlaylistId) || playlists[0] || null;
-
-  const isEpisodeNew = useCallback(
-    (ep: ChannelEpisode): boolean => isEpisodeUnseen(ep, seenEpisodes, lastConnectionAt),
-    [seenEpisodes, lastConnectionAt]
-  );
-
-  const markEpisodeSeen = useCallback(
-    (videoId: string) => {
-      setSeenEpisodes((prev) => {
-        if (prev[videoId]) return prev;
-        return { ...prev, [videoId]: true };
-      });
-    },
-    [setSeenEpisodes]
-  );
-
-  const newCountByChannel = useMemo(
-    () => countNewEpisodes(subscriptions, seenEpisodes, lastConnectionAt),
-    [subscriptions, seenEpisodes, lastConnectionAt]
-  );
-
-  const displayedChannelEpisodes = useMemo(
-    () =>
-      getDisplayedChannelEpisodes(
-        subscriptions,
-        selectedChannelFilter,
-        channelEpisodeOrder,
-        seenEpisodes,
-        lastConnectionAt
-      ),
-    [subscriptions, selectedChannelFilter, channelEpisodeOrder, seenEpisodes, lastConnectionAt]
-  );
-
-  const isCurrentAuthorSubscribed = useMemo(() => {
-    if (!currentTrack) return false;
-    return subscriptions.some(
-      (ch) =>
-        ch.name.toLowerCase() === currentTrack.author.toLowerCase() ||
-        (currentTrack.channelId && ch.channelId === currentTrack.channelId)
-    );
-  }, [currentTrack, subscriptions]);
-
-  // History & Tracking Mutations
-  const recordHistory = useCallback(
-    (track: Track, pos = 0) => {
-      markEpisodeSeen(track.videoId);
-      setHistory((prev) => recordTrackInHistory(prev, track, pos));
-    },
-    [markEpisodeSeen, setHistory]
-  );
-
-  const saveTrackPosition = useCallback(
-    (videoId: string, flooredSec: number) => {
-      setSavedPositions((prev) =>
-        prev[videoId] === flooredSec ? prev : { ...prev, [videoId]: flooredSec }
-      );
-    },
-    [setSavedPositions]
-  );
-
-  const incrementDailyListening = useCallback(() => {
-    const todayKey = getLocalDateKey();
-    setDailyListeningSeconds((prev) => ({
-      ...prev,
-      [todayKey]: (prev[todayKey] ?? 0) + 1,
-    }));
-  }, [setDailyListeningSeconds]);
 
   // Queue Mutations
   const reorderQueueTrack = useCallback(
@@ -291,7 +150,7 @@ export function useLibrary({ notify }: UseLibraryOptions) {
 
   const enqueueSingleTrack = useCallback(
     (track: Track, duplicateMsg = 'El vídeo ya está en la cola') => {
-      markEpisodeSeen(track.videoId);
+      channels.markEpisodeSeen(track.videoId);
       const alreadyExists = queue.some((t) => t.videoId === track.videoId);
       if (alreadyExists) {
         notify(duplicateMsg);
@@ -302,7 +161,7 @@ export function useLibrary({ notify }: UseLibraryOptions) {
       notify(`Añadido a la cola: ${track.title}`);
       return true;
     },
-    [queue, markEpisodeSeen, notify, setQueue, triggerQueueItemSlideIn]
+    [queue, channels, notify, setQueue, triggerQueueItemSlideIn]
   );
 
   const saveQueueAsPlaylist = useCallback(
@@ -401,174 +260,6 @@ export function useLibrary({ notify }: UseLibraryOptions) {
     [setPlaylists]
   );
 
-  // Channel Mutations
-  const subscribeByQuery = useCallback(
-    async (queryText: string) => {
-      const trimmed = queryText.trim();
-      if (!trimmed) {
-        notify('Escribe el nombre del canal, @handle o enlace de YouTube', 'error');
-        return false;
-      }
-
-      setIsSubscribingChannel(true);
-      try {
-        const channelData = await resolveYouTubeChannelFeed(trimmed);
-        setSubscriptions((prev) => {
-          const exists = prev.some(
-            (c) =>
-              c.channelId === channelData.channelId ||
-              c.name.toLowerCase() === channelData.name.toLowerCase()
-          );
-          if (exists) {
-            notify(`Ya estás suscrito a ${channelData.name}`);
-            return prev;
-          }
-          notify(
-            `Suscrito a ${channelData.name} (${channelData.episodes.length} episodios sincronizados)`
-          );
-          return [channelData, ...prev];
-        });
-        setSelectedChannelFilter(channelData.channelId);
-        return true;
-      } catch (err) {
-        notify(err instanceof Error ? err.message : 'No se pudo suscribir al canal', 'error');
-        return false;
-      } finally {
-        setIsSubscribingChannel(false);
-      }
-    },
-    [notify, setSubscriptions]
-  );
-
-  const toggleSubscribeCurrentTrack = useCallback(
-    async (onOpenChannels: () => void) => {
-      if (!currentTrack) return;
-      if (isCurrentAuthorSubscribed) {
-        const matched = subscriptions.find(
-          (ch) =>
-            ch.name.toLowerCase() === currentTrack.author.toLowerCase() ||
-            (currentTrack.channelId && ch.channelId === currentTrack.channelId)
-        );
-        if (matched) {
-          setSelectedChannelFilter(matched.channelId);
-          onOpenChannels();
-        }
-        return;
-      }
-      await subscribeByQuery(currentTrack.author);
-    },
-    [currentTrack, isCurrentAuthorSubscribed, subscriptions, subscribeByQuery]
-  );
-
-  const unsubscribeChannel = useCallback(
-    (channelId: string, name: string) => {
-      setSubscriptions((prev) => prev.filter((c) => c.channelId !== channelId));
-      if (selectedChannelFilter === channelId) {
-        setSelectedChannelFilter('all');
-      }
-      notify(`Suscripción a ${name} cancelada`);
-    },
-    [selectedChannelFilter, setSubscriptions, notify]
-  );
-
-  const markAllEpisodesAsSeen = useCallback(() => {
-    setSeenEpisodes((prev) =>
-      markChannelEpisodesSeen(subscriptions, prev, selectedChannelFilter)
-    );
-    setLastConnectionAt(Date.now());
-    notify('Todos los episodios marcados como vistos');
-  }, [subscriptions, selectedChannelFilter, setSeenEpisodes, notify]);
-
-  const refreshChannelsFeed = useCallback(async () => {
-    if (subscriptions.length === 0) return;
-    setIsRefreshingFeed(true);
-    try {
-      const refreshed = await Promise.all(
-        subscriptions.map(async (ch): Promise<SubscribedChannel> => {
-          try {
-            const latest = await resolveYouTubeChannelFeed(ch.handle || ch.name);
-            const existingIds = new Set(ch.episodes.map((e) => e.videoId));
-            const mergedEpisodes = [...ch.episodes];
-            for (const ep of latest.episodes) {
-              if (!existingIds.has(ep.videoId)) {
-                mergedEpisodes.unshift({
-                  ...ep,
-                  publishedAt: Date.now(),
-                });
-              }
-            }
-            return {
-              ...ch,
-              lastCheckedAt: Date.now(),
-              episodes: mergedEpisodes,
-            };
-          } catch {
-            return ch;
-          }
-        })
-      );
-      setSubscriptions(refreshed);
-      notify('Feed de canales actualizado con éxito');
-    } finally {
-      setIsRefreshingFeed(false);
-    }
-  }, [subscriptions, setSubscriptions, notify]);
-
-  const reorderChannelEpisode = useCallback(
-    (fromIndex: number, toIndex: number) => {
-      if (
-        fromIndex < 0 ||
-        toIndex < 0 ||
-        fromIndex >= displayedChannelEpisodes.length ||
-        toIndex >= displayedChannelEpisodes.length ||
-        fromIndex === toIndex
-      ) {
-        return;
-      }
-      const currentOrder = displayedChannelEpisodes.map((ep) => ep.videoId);
-      const [moved] = currentOrder.splice(fromIndex, 1);
-      currentOrder.splice(toIndex, 0, moved);
-      setChannelEpisodeOrder(currentOrder);
-    },
-    [displayedChannelEpisodes]
-  );
-
-  const deleteChannelEpisode = useCallback(
-    (channelId: string, videoId: string) => {
-      setSubscriptions((prev) =>
-        prev.map((ch) =>
-          ch.channelId === channelId
-            ? { ...ch, episodes: ch.episodes.filter((ep) => ep.videoId !== videoId) }
-            : ch
-        )
-      );
-      setChannelEpisodeOrder((prev) => prev.filter((id) => id !== videoId));
-      notify('Vídeo eliminado del canal');
-    },
-    [setSubscriptions, notify]
-  );
-
-  // History Mutations
-  const reorderHistoryByIds = useCallback(
-    (sourceId: string, targetId: string) => {
-      setHistory((prev) => reorderHistoryItems(prev, sourceId, targetId));
-    },
-    [setHistory]
-  );
-
-  const deleteHistoryItem = useCallback(
-    (itemId: string) => {
-      setHistory((prev) => prev.filter((item) => item.id !== itemId));
-      notify('Vídeo eliminado del historial');
-    },
-    [setHistory, notify]
-  );
-
-  const clearHistory = useCallback(() => {
-    setHistory([]);
-    notify('Historial de escucha borrado');
-  }, [setHistory, notify]);
-
   // Local JSON Backup Import (Merge or Replace into localStorage)
   const importLibraryBackup = useCallback(
     (backup: AuraTubeLibraryBackup, mode: 'merge' | 'replace') => {
@@ -577,9 +268,9 @@ export function useLibrary({ notify }: UseLibraryOptions) {
           playlists,
           queue,
           currentIndex,
-          savedPositions,
-          subscriptions,
-          history,
+          savedPositions: stats.savedPositions,
+          subscriptions: channels.subscriptions,
+          history: stats.history,
         },
         backup,
         mode
@@ -591,24 +282,20 @@ export function useLibrary({ notify }: UseLibraryOptions) {
       }
       setQueue(next.queue);
       setCurrentIndex(next.currentIndex);
-      setSavedPositions(next.savedPositions);
-      setSubscriptions(next.subscriptions);
-      setHistory(next.history);
+      stats.setSavedPositions(next.savedPositions);
+      channels.setSubscriptions(next.subscriptions);
+      stats.setHistory(next.history);
       notify(next.summaryMessage);
     },
     [
       playlists,
       queue,
       currentIndex,
-      savedPositions,
-      subscriptions,
-      history,
+      stats,
+      channels,
       setPlaylists,
       setQueue,
       setCurrentIndex,
-      setSavedPositions,
-      setSubscriptions,
-      setHistory,
       notify,
     ]
   );
@@ -623,25 +310,36 @@ export function useLibrary({ notify }: UseLibraryOptions) {
     selectedPlaylistId,
     setSelectedPlaylistId,
     activePlaylist,
-    history,
-    savedPositions,
-    dailyListeningSeconds,
-    subscriptions,
-    selectedChannelFilter,
-    setSelectedChannelFilter,
-    isSubscribingChannel,
-    isRefreshingFeed,
+    history: stats.history,
+    savedPositions: stats.savedPositions,
+    dailyListeningSeconds: stats.dailyListeningSeconds,
+    incrementDailyListening: stats.incrementDailyListening,
+    flushDailyListening: stats.flushDailyListening,
+    recordHistory: stats.recordHistory,
+    saveTrackPosition: stats.saveTrackPosition,
+    reorderHistoryByIds: stats.reorderHistoryByIds,
+    deleteHistoryItem: stats.deleteHistoryItem,
+    clearHistory: stats.clearHistory,
+    subscriptions: channels.subscriptions,
+    selectedChannelFilter: channels.selectedChannelFilter,
+    setSelectedChannelFilter: channels.setSelectedChannelFilter,
+    isSubscribingChannel: channels.isSubscribingChannel,
+    isRefreshingFeed: channels.isRefreshingFeed,
+    isEpisodeNew: channels.isEpisodeNew,
+    markEpisodeSeen: channels.markEpisodeSeen,
+    newCountByChannel: channels.newCountByChannel,
+    displayedChannelEpisodes: channels.displayedChannelEpisodes,
+    isCurrentAuthorSubscribed: channels.isCurrentAuthorSubscribed,
+    subscribeByQuery: channels.subscribeByQuery,
+    toggleSubscribeCurrentTrack: channels.toggleSubscribeCurrentTrack,
+    unsubscribeChannel: channels.unsubscribeChannel,
+    markAllEpisodesAsSeen: channels.markAllEpisodesAsSeen,
+    refreshChannelsFeed: channels.refreshChannelsFeed,
+    reorderChannelEpisode: channels.reorderChannelEpisode,
+    deleteChannelEpisode: channels.deleteChannelEpisode,
     queueListRef,
     newlyQueuedVideoId,
     triggerQueueItemSlideIn,
-    isEpisodeNew,
-    markEpisodeSeen,
-    newCountByChannel,
-    displayedChannelEpisodes,
-    isCurrentAuthorSubscribed,
-    recordHistory,
-    saveTrackPosition,
-    incrementDailyListening,
     reorderQueueTrack,
     removeQueueTrack,
     prependTracksAndSelect,
@@ -654,16 +352,6 @@ export function useLibrary({ notify }: UseLibraryOptions) {
     deletePlaylist,
     removeTrackFromPlaylist,
     reorderPlaylistTrack,
-    subscribeByQuery,
-    toggleSubscribeCurrentTrack,
-    unsubscribeChannel,
-    markAllEpisodesAsSeen,
-    refreshChannelsFeed,
-    reorderChannelEpisode,
-    deleteChannelEpisode,
-    reorderHistoryByIds,
-    deleteHistoryItem,
-    clearHistory,
     importLibraryBackup,
   };
 }

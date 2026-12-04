@@ -24,13 +24,13 @@ function makeTrack(overrides: Partial<Track> = {}): Track {
 }
 
 describe('Playback Domain — Two-Adapter Audio Source Seam', () => {
-  it('resolves YouTube tracks to the youtube adapter with fallback stream endpoint', () => {
+  it('resolves YouTube tracks to the youtube adapter with the static looping silent carrier', () => {
     const ytTrack = makeTrack();
     const res = resolveTrackAudioSource(ytTrack);
     expect(res).toEqual({
       ok: true,
       adapter: 'youtube',
-      src: '/api/youtube/stream?id=dQw4w9WgXcQ&duration=212',
+      src: '/silent-carrier.wav',
     });
   });
 

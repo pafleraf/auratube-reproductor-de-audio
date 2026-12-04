@@ -5,14 +5,54 @@ export interface VersionReleaseEntry {
   highlights: ReadonlyArray<string>;
 }
 
-export const APP_VERSION = '2.3.0';
-export const APP_RELEASE_DATE = '2026-12-02';
+export const APP_VERSION = '2.7.0';
+export const APP_RELEASE_DATE = '2026-12-04';
 
 /**
  * Internal application changelog and release history kept in source code.
  * NOTE: Intentionally not rendered or exposed in the UI until explicitly requested.
  */
 export const VERSION_HISTORY: ReadonlyArray<VersionReleaseEntry> = [
+  {
+    version: '2.7.0',
+    date: '2026-12-04',
+    title: 'Limpieza del repositorio, TypeScript estricto, CI y validación de dominios',
+    highlights: [
+      'Eliminación de copias duplicadas en skills/, configuración residual de Firebase, código muerto de Piped y plugin copy-unbundled-src-assets.',
+      'Reorganización de package.json (auratube, herramientas de compilación en devDependencies y eliminación de @google/genai, dotenv y firebase).',
+      'Activación de strict: true en tsconfig.json, flujo de integración continua en GitHub Actions (.github/workflows/ci.yml) y validación estricta de dominios en extractYouTubeId.',
+    ],
+  },
+  {
+    version: '2.6.0',
+    date: '2026-12-04',
+    title: 'Optimización de build, activos PWA pregenerados y arranque en producción',
+    highlights: [
+      'Iconos PWA y portadora silent-carrier.wav versionados en public/ y verificados antes de vite build mediante scripts/generate-static-assets.mjs.',
+      'Arranque de producción (npm start) configurado con NODE_ENV=production y tsx para servir dist/ directamente en Node 22.',
+      'Lectura dinámica del puerto mediante process.env.PORT con fallback a 3000.',
+    ],
+  },
+  {
+    version: '2.5.0',
+    date: '2026-12-04',
+    title: 'Optimización de estado en tiempo real y modularización de componentes',
+    highlights: [
+      'Acumulación de segundos de escucha diarios en useRef con volcado cada 30 segundos o al pausar, eliminando re-renderizados y escrituras en localStorage por segundo.',
+      'Recorte automático del registro dailyListeningSeconds a una ventana máxima de los últimos 90 días.',
+      'División de PlayerStage, SettingsModal, useLibrary y App.tsx en subcomponentes y hooks especializados.',
+    ],
+  },
+  {
+    version: '2.4.0',
+    date: '2026-12-04',
+    title: 'Eliminación del proxy de audio y portadora estática silenciosa en bucle',
+    highlights: [
+      'Eliminación del endpoint /api/youtube/stream, de @distube/ytdl-core, de la caché de URLs directas y del parseo manual de cabeceras Range.',
+      'Sustitución de la portadora <audio> por un archivo estático corto de silencio en bucle (/silent-carrier.wav, con respaldo en cliente) para mantener viva MediaSession sin eco audible ni doble consumo de ancho de banda.',
+      'Limitación de tasa por IP en las rutas de consulta de metadatos (/api/youtube/info y /api/youtube/channel/feed).',
+    ],
+  },
   {
     version: '2.3.0',
     date: '2026-12-02',

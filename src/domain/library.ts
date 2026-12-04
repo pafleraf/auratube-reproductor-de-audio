@@ -261,6 +261,27 @@ export function filterHistoryItems(history: HistoryItem[], query: string): Histo
   );
 }
 
+export const MAX_DAILY_LISTENING_DAYS = 90;
+
+/**
+ * Prunes a daily listening seconds record (keyed by YYYY-MM-DD) so it retains at most the most recent `maxDays` days.
+ */
+export function pruneDailyListeningRecord(
+  record: Record<string, number>,
+  maxDays = MAX_DAILY_LISTENING_DAYS
+): Record<string, number> {
+  if (!record || typeof record !== 'object') return {};
+  const validEntries = Object.entries(record).filter(
+    ([key, val]) => /^\d{4}-\d{2}-\d{2}$/.test(key) && typeof val === 'number' && Number.isFinite(val) && val >= 0
+  );
+  if (validEntries.length <= maxDays) {
+    return Object.fromEntries(validEntries);
+  }
+  validEntries.sort(([a], [b]) => a.localeCompare(b));
+  const kept = validEntries.slice(validEntries.length - maxDays);
+  return Object.fromEntries(kept);
+}
+
 /**
  * Determines whether a Channel Subscription Episode is unseen/new since the previous visit.
  */

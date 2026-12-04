@@ -1,8 +1,11 @@
 import { RepeatMode, Track } from '../types';
 import { NightDimSettings, ThemeMode } from './storageKeys';
 
+export const SILENT_CARRIER_URL = '/silent-carrier.wav';
+
 /**
- * Two-adapter playback seam: resolves either a local VGM/VGZ PCM blob URL or a YouTube audio stream endpoint.
+ * Two-adapter playback seam: resolves either a local VGM/VGZ PCM blob URL
+ * or the static looping silent carrier (/silent-carrier.wav) for YouTube tracks.
  */
 export type ResolvedAudioSource =
   | { ok: true; src: string; adapter: 'youtube' | 'local-vgm' }
@@ -26,9 +29,7 @@ export function resolveTrackAudioSource(track: Track): ResolvedAudioSource {
 
   return {
     ok: true,
-    src:
-      track.audioStreamUrl ||
-      `/api/youtube/stream?id=${track.videoId}&duration=${track.durationSeconds || 240}`,
+    src: SILENT_CARRIER_URL,
     adapter: 'youtube',
   };
 }

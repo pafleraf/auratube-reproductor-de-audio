@@ -6,11 +6,13 @@ import {
 } from '../components/YouTubeAudioBridge';
 import { SPEED_OPTIONS, STORAGE_KEYS } from '../domain/storageKeys';
 import {
+  SILENT_CARRIER_URL,
   getNextRepeatMode,
   resolveNextTrackIndex,
   resolvePrevTrackAction,
   resolveTrackAudioSource,
 } from '../domain/playback';
+import { getClientSilentCarrierBlobUrl } from '../utils/silentCarrier';
 import { usePersistedState } from './usePersistedState';
 import { useSleepTimer } from './useSleepTimer';
 import { useMediaSession } from './useMediaSession';
@@ -32,6 +34,7 @@ interface UsePlaybackEngineOptions {
   recordHistory: (track: Track, pos?: number) => void;
   saveTrackPosition: (videoId: string, sec: number) => void;
   incrementDailyListening: () => void;
+  flushDailyListening?: () => void;
   notify: (text: string, type?: 'info' | 'error') => void;
 }
 
@@ -45,6 +48,7 @@ export function usePlaybackEngine({
   recordHistory,
   saveTrackPosition,
   incrementDailyListening,
+  flushDailyListening,
   notify,
 }: UsePlaybackEngineOptions) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -131,12 +135,18 @@ export function usePlaybackEngine({
     }
   }, []);
 
-  // Accumulate daily listening seconds in real time while playback is active
+  // Accumulate daily listening seconds in ref while playing; flush every 30s or immediately on pause
   useEffect(() => {
-    if (!isPlaying) return;
+    if (!isPlaying) {
+      flushDailyListening?.();
+      return;
+    }
     const interval = setInterval(incrementDailyListening, 1000);
-    return () => clearInterval(interval);
-  }, [isPlaying, incrementDailyListening]);
+    return () => {
+      clearInterval(interval);
+      flushDailyListening?.();
+    };
+  }, [isPlaying, incrementDailyListening, flushDailyListening]);
 
   // Failsafe so isBuffering never stays stuck
   useEffect(() => {
@@ -151,20 +161,21 @@ export function usePlaybackEngine({
     if (!audio) return;
     if (isMuted) {
       audio.volume = 0;
-    } else if (isBridgeActive && !currentTrack?.isLocalVgm) {
+    } else if (!currentTrack?.isLocalVgm) {
+      // Static silent carrier is already -90dB; keep volume low so OS MediaSession remains active with zero echo
       audio.volume = 0.01;
     } else {
       audio.volume = volume;
     }
-  }, [isBridgeActive, isMuted, volume, currentTrack]);
+  }, [isMuted, volume, currentTrack]);
 
-  // Sync playbackRate onto HTML5 <audio>
+  // Sync playbackRate onto HTML5 <audio> (only needed for local VGM tracks; YouTubeAudioBridge handles YouTube rate)
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
-    audio.playbackRate = playbackRate;
+    audio.playbackRate = currentTrack?.isLocalVgm ? playbackRate : 1;
     (audio as HTMLAudioElement & { preservesPitch?: boolean }).preservesPitch = true;
-  }, [playbackRate]);
+  }, [playbackRate, currentTrack]);
 
   // Keep HTML5 <audio> src aligned with currentTrack via the two-adapter seam
   useEffect(() => {
@@ -174,6 +185,7 @@ export function usePlaybackEngine({
     if (!resolved.ok) return;
 
     if (resolved.adapter === 'local-vgm') {
+      audio.loop = false;
       if (audio.src !== resolved.src) {
         audio.src = resolved.src;
         setDuration(currentTrack.durationSeconds || 120);
@@ -181,10 +193,15 @@ export function usePlaybackEngine({
       return;
     }
 
-    if (!audio.src || !audio.src.includes(currentTrack.videoId)) {
+    audio.loop = true;
+    const hasCarrierLoaded =
+      Boolean(audio.src) &&
+      (audio.src.endsWith(SILENT_CARRIER_URL) || !currentTrack.isLocalVgm) &&
+      !audio.src.includes('vgm');
+    if (!hasCarrierLoaded || !audio.src.endsWith(SILENT_CARRIER_URL)) {
       audio.src = resolved.src;
-      setDuration(currentTrack.durationSeconds || 240);
     }
+    setDuration(currentTrack.durationSeconds || 240);
   }, [currentTrack]);
 
   // Modular Sleep Timer hook (countdown + 5-second volume fade-out)
@@ -238,8 +255,17 @@ export function usePlaybackEngine({
 
       const audio = audioRef.current;
       if (audio) {
-        audio.src = resolved.src;
-        audio.playbackRate = playbackRate;
+        if (resolved.adapter === 'local-vgm') {
+          audio.loop = false;
+          audio.src = resolved.src;
+          audio.playbackRate = playbackRate;
+        } else {
+          audio.loop = true;
+          if (!audio.src || !audio.src.endsWith(SILENT_CARRIER_URL)) {
+            audio.src = resolved.src;
+          }
+          audio.playbackRate = 1;
+        }
         (audio as HTMLAudioElement & { preservesPitch?: boolean }).preservesPitch = true;
 
         if (autoPlay) {
@@ -290,13 +316,15 @@ export function usePlaybackEngine({
   const handlePrevTrack = useCallback(() => {
     const action = resolvePrevTrackAction(currentIndex, queue.length, currentTime, repeatMode);
     if (action.type === 'restart') {
-      if (audioRef.current) audioRef.current.currentTime = 0;
+      if (currentTrack?.isLocalVgm && audioRef.current) {
+        audioRef.current.currentTime = 0;
+      }
       setCurrentTime(0);
       setSeekTrigger({ time: 0, seq: Date.now() });
     } else if (action.type === 'switch') {
       playTrackAtIndex(action.targetIndex, true, 0);
     }
-  }, [currentIndex, queue.length, currentTime, repeatMode, playTrackAtIndex]);
+  }, [currentIndex, queue.length, currentTime, repeatMode, currentTrack, playTrackAtIndex]);
 
   const togglePlayPause = useCallback(() => {
     const audio = audioRef.current;
@@ -309,13 +337,17 @@ export function usePlaybackEngine({
     }
 
     if (resolved.adapter === 'local-vgm') {
+      audio.loop = false;
       if (audio.src !== resolved.src) {
         audio.src = resolved.src;
         audio.playbackRate = playbackRate;
       }
-    } else if (!audio.src || !audio.src.includes(currentTrack.videoId)) {
-      audio.src = resolved.src;
-      audio.playbackRate = playbackRate;
+    } else {
+      audio.loop = true;
+      if (!audio.src || !audio.src.endsWith(SILENT_CARRIER_URL)) {
+        audio.src = resolved.src;
+      }
+      audio.playbackRate = 1;
     }
 
     if (!isPlaying) {
@@ -334,7 +366,7 @@ export function usePlaybackEngine({
     (delta: number) => {
       const maxDur = duration > 0 ? duration : currentTrack?.durationSeconds || 240;
       const nextPos = Math.max(0, Math.min(maxDur, currentTime + delta));
-      if (audioRef.current) {
+      if (currentTrack?.isLocalVgm && audioRef.current) {
         try {
           audioRef.current.currentTime = nextPos;
         } catch {
@@ -347,17 +379,20 @@ export function usePlaybackEngine({
     [duration, currentTrack, currentTime]
   );
 
-  const seekToAbsolute = useCallback((targetSec: number) => {
-    if (audioRef.current) {
-      try {
-        audioRef.current.currentTime = targetSec;
-      } catch {
-        // ignore
+  const seekToAbsolute = useCallback(
+    (targetSec: number) => {
+      if (currentTrack?.isLocalVgm && audioRef.current) {
+        try {
+          audioRef.current.currentTime = targetSec;
+        } catch {
+          // ignore
+        }
       }
-    }
-    setCurrentTime(targetSec);
-    setSeekTrigger({ time: targetSec, seq: Date.now() });
-  }, []);
+      setCurrentTime(targetSec);
+      setSeekTrigger({ time: targetSec, seq: Date.now() });
+    },
+    [currentTrack]
+  );
 
   const cycleRepeatMode = useCallback(() => {
     const next = getNextRepeatMode(repeatMode);
@@ -401,6 +436,37 @@ export function usePlaybackEngine({
       ? Math.max(0.05, (volume * sleepRemainingSec) / 5)
       : volume) * normalizedBridgeScale;
 
+  const persistProgressAndMediaSession = useCallback(
+    (nowSec: number, durSec: number) => {
+      const flooredSec = Math.floor(nowSec);
+      if (
+        currentTrack &&
+        flooredSec > 2 &&
+        flooredSec % 4 === 0 &&
+        lastSavedSecRef.current !== flooredSec
+      ) {
+        lastSavedSecRef.current = flooredSec;
+        saveTrackPosition(currentTrack.videoId, flooredSec);
+      }
+
+      if ('mediaSession' in navigator && 'setPositionState' in navigator.mediaSession) {
+        const validDur = durSec > 0 ? durSec : effectiveDuration;
+        if (validDur > 0 && nowSec >= 0 && nowSec <= validDur) {
+          try {
+            navigator.mediaSession.setPositionState({
+              duration: validDur,
+              playbackRate: playbackRate || 1,
+              position: nowSec,
+            });
+          } catch {
+            // ignore invalid position state
+          }
+        }
+      }
+    },
+    [currentTrack, saveTrackPosition, effectiveDuration, playbackRate]
+  );
+
   // Event handlers for YouTubeAudioBridge
   const handleBridgeAudioQualityChange = useCallback((q: AudioQualityEstimate) => {
     setAudioQuality((prev) =>
@@ -408,13 +474,17 @@ export function usePlaybackEngine({
     );
   }, []);
 
-  const handleBridgeTimeProgress = useCallback((cur: number, dur: number) => {
-    setIsBuffering(false);
-    setCurrentTime(cur);
-    if (dur > 0 && Number.isFinite(dur)) {
-      setDuration(dur);
-    }
-  }, []);
+  const handleBridgeTimeProgress = useCallback(
+    (cur: number, dur: number) => {
+      setIsBuffering(false);
+      setCurrentTime(cur);
+      if (dur > 0 && Number.isFinite(dur)) {
+        setDuration(dur);
+      }
+      persistProgressAndMediaSession(cur, dur);
+    },
+    [persistProgressAndMediaSession]
+  );
 
   const handleBridgeEnded = useCallback(() => {
     if (sleepOnTrackEnd) {
@@ -432,69 +502,60 @@ export function usePlaybackEngine({
   }, [sleepOnTrackEnd, setSleepOnTrackEnd, notify, repeatMode, seekToAbsolute, handleNextTrack]);
 
   // Event handlers for native HTML5 <audio>
+  const handleAudioError = useCallback(() => {
+    setIsBuffering(false);
+    const audio = audioRef.current;
+    if (!audio || currentTrack?.isLocalVgm) return;
+    // If static /silent-carrier.wav failed to load (e.g. offline), swap to in-memory client WAV blob
+    if (audio.src.endsWith(SILENT_CARRIER_URL)) {
+      audio.src = getClientSilentCarrierBlobUrl(2);
+      if (isPlaying) {
+        audio.play().catch(() => {});
+      }
+    }
+  }, [currentTrack, isPlaying]);
+
   const handleAudioLoadedMetadata = useCallback(
     (e: React.SyntheticEvent<HTMLAudioElement>) => {
       const el = e.currentTarget;
       setIsBuffering(false);
-      if (!isBridgeActive) {
+      if (currentTrack?.isLocalVgm) {
         if (Number.isFinite(el.duration) && el.duration > 0) {
           setDuration(el.duration);
-        } else if (currentTrack?.durationSeconds) {
+        } else if (currentTrack.durationSeconds) {
           setDuration(currentTrack.durationSeconds);
         }
-      }
-      if (pendingStartPosRef.current > 0) {
-        try {
-          el.currentTime = pendingStartPosRef.current;
-        } catch {
-          // ignore
+        if (pendingStartPosRef.current > 0) {
+          try {
+            el.currentTime = pendingStartPosRef.current;
+          } catch {
+            // ignore
+          }
+          pendingStartPosRef.current = 0;
         }
-        pendingStartPosRef.current = 0;
       }
     },
-    [isBridgeActive, currentTrack]
+    [currentTrack]
   );
 
   const handleAudioTimeUpdate = useCallback(
     (e: React.SyntheticEvent<HTMLAudioElement>) => {
       const el = e.currentTarget;
       setIsBuffering(false);
-      const now = isBridgeActive ? currentTime : el.currentTime;
-      if (!isBridgeActive) {
-        setCurrentTime(now);
+      if (!currentTrack?.isLocalVgm) {
+        // For YouTube tracks, <audio> is a 2-second silent loop; YouTubeAudioBridge drives currentTime
+        return;
       }
-
-      const flooredSec = Math.floor(now);
-      if (
-        currentTrack &&
-        flooredSec > 2 &&
-        flooredSec % 4 === 0 &&
-        lastSavedSecRef.current !== flooredSec
-      ) {
-        lastSavedSecRef.current = flooredSec;
-        saveTrackPosition(currentTrack.videoId, flooredSec);
-      }
-
-      if ('mediaSession' in navigator && 'setPositionState' in navigator.mediaSession) {
-        const dur = effectiveDuration;
-        if (dur > 0 && now <= dur) {
-          try {
-            navigator.mediaSession.setPositionState({
-              duration: dur,
-              playbackRate: playbackRate || 1,
-              position: now,
-            });
-          } catch {
-            // ignore invalid position state
-          }
-        }
-      }
+      const now = el.currentTime;
+      setCurrentTime(now);
+      persistProgressAndMediaSession(now, effectiveDuration);
     },
-    [isBridgeActive, currentTime, currentTrack, saveTrackPosition, effectiveDuration, playbackRate]
+    [currentTrack, persistProgressAndMediaSession, effectiveDuration]
   );
 
   const handleAudioEnded = useCallback(() => {
-    if (isBridgeActive) {
+    if (!currentTrack?.isLocalVgm) {
+      // Looping silent carrier keep-alive
       if (isPlaying && audioRef.current) {
         audioRef.current.currentTime = 0;
         audioRef.current.play().catch(() => {});
@@ -513,7 +574,7 @@ export function usePlaybackEngine({
       return;
     }
     handleNextTrack();
-  }, [isBridgeActive, isPlaying, sleepOnTrackEnd, setSleepOnTrackEnd, notify, repeatMode, handleNextTrack]);
+  }, [currentTrack, isPlaying, sleepOnTrackEnd, setSleepOnTrackEnd, notify, repeatMode, handleNextTrack]);
 
   return {
     audioRef,
@@ -553,6 +614,7 @@ export function usePlaybackEngine({
     handleBridgeAudioQualityChange,
     handleBridgeTimeProgress,
     handleBridgeEnded,
+    handleAudioError,
     handleAudioLoadedMetadata,
     handleAudioTimeUpdate,
     handleAudioEnded,

@@ -14,6 +14,7 @@ import {
   markChannelEpisodesSeen,
   parseLibraryBackupJson,
   prependTracksToQueue,
+  pruneDailyListeningRecord,
   recordTrackInHistory,
   removeTrackFromQueue,
   reorderHistoryItems,
@@ -242,5 +243,22 @@ describe('Library Domain — Channel Subscriptions & Drive Backup Sync', () => {
     expect(replaced.queue.map((t) => t.videoId)).toEqual(['remote-b']);
     expect(replaced.savedPositions['local-a']).toBe(30);
     expect(() => parseLibraryBackupJson('not-json')).toThrow();
+  });
+
+  it('prunes dailyListeningSeconds so it retains only the most recent 90 days', () => {
+    const rawRecord: Record<string, number> = {};
+    const baseDate = new Date('2026-01-01T12:00:00Z');
+    for (let i = 0; i < 120; i++) {
+      const d = new Date(baseDate.getTime() + i * 86400 * 1000);
+      const key = d.toISOString().slice(0, 10);
+      rawRecord[key] = (i + 1) * 60;
+    }
+
+    const pruned = pruneDailyListeningRecord(rawRecord, 90);
+    const keys = Object.keys(pruned).sort();
+    expect(keys.length).toBe(90);
+    // Oldest 30 days (Jan 1..Jan 30) are discarded; newest day (day 120) is preserved
+    expect(pruned['2026-01-01']).toBeUndefined();
+    expect(pruned[keys[keys.length - 1]]).toBe(120 * 60);
   });
 });
