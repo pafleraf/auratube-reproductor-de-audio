@@ -5,7 +5,7 @@ export interface VersionReleaseEntry {
   highlights: ReadonlyArray<string>;
 }
 
-export const APP_VERSION = '2.8.3';
+export const APP_VERSION = '2.8.4';
 export const APP_RELEASE_DATE = '2026-12-04';
 
 /**
@@ -13,6 +13,15 @@ export const APP_RELEASE_DATE = '2026-12-04';
  * NOTE: Intentionally not rendered or exposed in the UI until explicitly requested.
  */
 export const VERSION_HISTORY: ReadonlyArray<VersionReleaseEntry> = [
+  {
+    version: '2.8.4',
+    date: '2026-12-04',
+    title: 'Transiciones direccionales suaves (izquierda/derecha) y navegación por gesto táctil (swipe)',
+    highlights: [
+      'Animaciones direccionales de 240 ms con deslizamiento lateral (+28 px al avanzar a la derecha, -28 px al retroceder a la izquierda) y fundido.',
+      'Re-disparo garantizado de la transición en cada cambio entre Reproduciendo, Biblioteca y Canales, además de soporte para deslizar el dedo horizontalmente en móvil.',
+    ],
+  },
   {
     version: '2.8.3',
     date: '2026-12-04',

@@ -108,8 +108,8 @@ export const LibraryWorkspace: React.FC<LibraryWorkspaceProps> = ({
   return (
     <section
       className={`flex-1 min-w-0 h-full min-h-0 flex flex-col bg-white dark:bg-[#12151E] border border-slate-200/90 dark:border-white/[0.07] shadow-sm dark:shadow-none rounded-2xl overflow-hidden transition-colors duration-200 ${
-        !isSplitLayout && activeTab === 'player' ? 'hidden' : 'flex'
-      }`}
+        !isSplitLayout ? tabTransitionClass : ''
+      } ${!isSplitLayout && activeTab === 'player' ? 'hidden' : 'flex'}`}
     >
       {/* Workspace Header */}
       <div

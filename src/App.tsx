@@ -111,6 +111,7 @@ export default function App() {
     isSplitLayout,
     activeTab,
     setActiveTab,
+    swipeTab,
     rightActiveTab,
     tabTransitionClass,
     rActionBtnClass,
@@ -121,6 +122,60 @@ export default function App() {
     systemPrefersDark,
     isOnline,
   } = appearance;
+
+  // Touch swipe tracking for horizontal window transitions on mobile
+  const touchSwipeStartRef = React.useRef<{
+    x: number;
+    y: number;
+    time: number;
+    ignore: boolean;
+  } | null>(null);
+
+  const handleMainTouchStart = useCallback(
+    (e: React.TouchEvent<HTMLElement>) => {
+      if (isSplitLayout || e.touches.length !== 1) {
+        touchSwipeStartRef.current = null;
+        return;
+      }
+      const touch = e.touches[0];
+      const targetEl = e.target instanceof HTMLElement ? e.target : null;
+      const shouldIgnore = Boolean(
+        targetEl?.closest(
+          'input[type="range"], .overflow-x-auto, [data-no-tab-swipe]'
+        )
+      );
+      touchSwipeStartRef.current = {
+        x: touch.clientX,
+        y: touch.clientY,
+        time: Date.now(),
+        ignore: shouldIgnore,
+      };
+    },
+    [isSplitLayout]
+  );
+
+  const handleMainTouchEnd = useCallback(
+    (e: React.TouchEvent<HTMLElement>) => {
+      const start = touchSwipeStartRef.current;
+      touchSwipeStartRef.current = null;
+      if (!start || start.ignore || isSplitLayout || e.changedTouches.length !== 1) {
+        return;
+      }
+      const touch = e.changedTouches[0];
+      const deltaX = touch.clientX - start.x;
+      const deltaY = touch.clientY - start.y;
+      const elapsed = Date.now() - start.time;
+
+      if (
+        elapsed <= 650 &&
+        Math.abs(deltaX) >= 56 &&
+        Math.abs(deltaX) > Math.abs(deltaY) * 1.6
+      ) {
+        swipeTab(deltaX < 0 ? 'next' : 'prev');
+      }
+    },
+    [isSplitLayout, swipeTab]
+  );
 
   return (
     <div className="h-[100dvh] w-full bg-[#F8FAFC] dark:bg-[#090A0F] text-slate-900 dark:text-[#F1F5F9] flex flex-col overflow-hidden select-none transition-colors duration-200">
@@ -174,6 +229,8 @@ export default function App() {
 
       {/* Main Content Area — Clean Fixed Dual-Column Split on Desktop & Landscape */}
       <main
+        onTouchStart={handleMainTouchStart}
+        onTouchEnd={handleMainTouchEnd}
         className={`flex-1 min-h-0 max-w-7xl w-full mx-auto ${
           isMobileLandscape ? 'px-2.5 py-2 gap-2.5' : 'px-3 sm:px-6 py-2.5 sm:py-4 gap-3 sm:gap-5'
         } overflow-hidden flex ${isSplitLayout ? 'flex-row items-stretch' : 'flex-col'}`}

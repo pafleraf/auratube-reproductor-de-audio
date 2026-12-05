@@ -23,6 +23,7 @@ export function useAppearance({ notify }: UseAppearanceOptions) {
 
   const [activeTab, setActiveTabState] = useState<ActiveTab>('player');
   const [tabTransitionDir, setTabTransitionDir] = useState<'forward' | 'backward'>('forward');
+  const [tabTransitionTick, setTabTransitionTick] = useState<0 | 1>(0);
 
   const setActiveTab = useCallback((next: ActiveTab | ((prev: ActiveTab) => ActiveTab)) => {
     setActiveTabState((prev) => {
@@ -34,13 +35,38 @@ export function useAppearance({ notify }: UseAppearanceOptions) {
           channels: 2,
         };
         setTabTransitionDir(order[resolved] >= order[prev] ? 'forward' : 'backward');
+        setTabTransitionTick((t) => (t === 0 ? 1 : 0));
       }
       return resolved;
     });
   }, []);
 
+  const swipeTab = useCallback((direction: 'next' | 'prev') => {
+    const orderedTabs: ReadonlyArray<ActiveTab> = ['player', 'library', 'channels'];
+    setActiveTabState((prev) => {
+      const currentIdx = orderedTabs.indexOf(prev);
+      const nextIdx =
+        direction === 'next'
+          ? Math.min(orderedTabs.length - 1, currentIdx + 1)
+          : Math.max(0, currentIdx - 1);
+      const resolved = orderedTabs[nextIdx];
+      if (resolved && resolved !== prev) {
+        setTabTransitionDir(direction === 'next' ? 'forward' : 'backward');
+        setTabTransitionTick((t) => (t === 0 ? 1 : 0));
+        return resolved;
+      }
+      return prev;
+    });
+  }, []);
+
   const tabTransitionClass =
-    tabTransitionDir === 'forward' ? 'tab-transition-forward' : 'tab-transition-backward';
+    tabTransitionDir === 'forward'
+      ? tabTransitionTick === 0
+        ? 'tab-transition-forward-a'
+        : 'tab-transition-forward-b'
+      : tabTransitionTick === 0
+      ? 'tab-transition-backward-a'
+      : 'tab-transition-backward-b';
 
   useEffect(() => {
     const updateViewportMode = () => {
@@ -139,6 +165,7 @@ export function useAppearance({ notify }: UseAppearanceOptions) {
     isSplitLayout,
     activeTab,
     setActiveTab,
+    swipeTab,
     rightActiveTab,
     tabTransitionClass,
     rActionBtnClass,

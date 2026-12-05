@@ -81,11 +81,44 @@ input[type="range"].audio-scrubber:active::-webkit-slider-thumb {
   transform: scale(1.2);
 }
 
-/* Subtle 180ms Tab Fade Transitions */
-@keyframes tabFadeIn {
+/* Smooth 240ms Directional Slide + Fade Window Transitions */
+@keyframes tabSlideInFromRightA {
   0% {
     opacity: 0;
-    transform: translate3d(0, 4px, 0);
+    transform: translate3d(28px, 0, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes tabSlideInFromRightB {
+  0% {
+    opacity: 0;
+    transform: translate3d(28px, 0, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes tabSlideInFromLeftA {
+  0% {
+    opacity: 0;
+    transform: translate3d(-28px, 0, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes tabSlideInFromLeftB {
+  0% {
+    opacity: 0;
+    transform: translate3d(-28px, 0, 0);
   }
   100% {
     opacity: 1;
@@ -94,13 +127,34 @@ input[type="range"].audio-scrubber:active::-webkit-slider-thumb {
 }
 
 .tab-transition-forward,
-.tab-transition-backward {
-  animation: tabFadeIn 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+.tab-transition-forward-a {
+  animation: tabSlideInFromRightA 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
+.tab-transition-forward-b {
+  animation: tabSlideInFromRightB 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
+.tab-transition-backward,
+.tab-transition-backward-a {
+  animation: tabSlideInFromLeftA 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
+.tab-transition-backward-b {
+  animation: tabSlideInFromLeftB 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .tab-transition-forward,
-  .tab-transition-backward {
+  .tab-transition-forward-a,
+  .tab-transition-forward-b,
+  .tab-transition-backward,
+  .tab-transition-backward-a,
+  .tab-transition-backward-b {
     animation-duration: 1ms !important;
     transition-duration: 1ms !important;
     transform: none !important;
